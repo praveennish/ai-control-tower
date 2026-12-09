@@ -10,7 +10,8 @@
 | Step | From → To | What happens |
 |---|---|---|
 | 1 | Engineer → SSM | `scripts/secrets.sh` writes the Anthropic key, gateway service token and Ed25519 bundle-signing key pair as SecureString under `/act/*`. Done **once per account**, and kept outside Terraform state. |
-| 2 | Engineer → AWS (Terraform) | `terraform apply` creates the VPC, public subnet, internet gateway, security group (443 and 80 in, no 22), IAM instance profile (read `/act/*`, SSM Session Manager), EC2 with encrypted gp3 EBS, and an AWS Budgets alarm |
+| 1b | Engineer → S3 (once) | `infra/bootstrap` creates the encrypted, versioned **Terraform state bucket** in me-central-1. It is kept between sessions so apply and destroy work from any machine. |
+| 2 | Engineer → AWS (Terraform) | `terraform apply` (state in S3, native lock) creates the VPC, public subnet, internet gateway, security group (443 and 80 in, no 22), IAM instance profile (read `/act/*`, SSM Session Manager), EC2 with encrypted gp3 EBS, and an AWS Budgets alarm |
 | 3 | EC2 → GHCR | cloud-init installs Docker and pulls the pinned image versions built by CI |
 | 4 | Containers → SSM | Services read their secrets at start using the instance role. No secrets on disk or in env files. |
 | 5 | Engineer → Control Tower | The seed script registers the demo catalog (teams, providers, models, routes, consumers) **through the API**, so even seeding is audited. Terraform outputs `https://<ip>.sslip.io`. |
