@@ -1,0 +1,45 @@
+# uv workspace root (ADR-0023). Each service is a member with its own dependencies.
+[project]
+name = "ai-control-tower"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.uv.workspace]
+members = ["services/*"]
+
+[tool.uv.sources]
+control-plane = { workspace = true }
+ui = { workspace = true }
+mock-provider = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "control-plane",
+    "ui",
+    "mock-provider",
+    "httpx2>=0.1",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["act_control_plane", "act_ui", "act_mock_provider"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["services"]
+addopts = "--import-mode=importlib"

@@ -1,0 +1,72 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gateway:
+    name: gateway (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gateway/go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: go vet
+        run: go vet ./...
+      - name: go test (race detector)
+        run: go test -race -count=1 ./...
+
+  python:
+    name: services (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: sync
+        run: uv sync --all-packages --frozen
+      - name: ruff lint
+        run: uv run ruff check .
+      - name: ruff format
+        run: uv run ruff format --check .
+      - name: mypy (strict)
+        run: uv run mypy services/*/src services/*/tests
+      - name: pytest
+        run: uv run pytest -q -W error
+
+  images:
+    name: container images (build only)
+    runs-on: ubuntu-latest
+    needs: [gateway, python]
+    strategy:
+      matrix:
+        include:
+          - name: gateway
+            context: gateway
+            file: gateway/Dockerfile
+          - name: control-plane
+            context: .
+            file: services/control-plane/Dockerfile
+          - name: ui
+            context: .
+            file: services/ui/Dockerfile
+          - name: mock-provider
+            context: .
+            file: services/mock-provider/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker build ${{ matrix.name }}
+        run: docker build -f ${{ matrix.file }} -t act-${{ matrix.name }}:ci ${{ matrix.context }}
+      # Milestone 1 adds: vulnerability scan, SBOM, and push to GHCR on main (ADR-0015).

@@ -3,7 +3,7 @@
 A governed, observable, cost-managed access layer for models, agents and MCP tools in a
 regulated UAE bank. This is a working interview demo.
 
-> **Status: Phase 3 — HLD (proposed).** Requirements and APIs frozen for Milestone 1. No product code yet, by design.
+> **Status: Phase 4 — Scaffold + ADRs.** Requirements, APIs and HLD frozen for Milestone 1.
 
 ## Phases
 
@@ -11,9 +11,32 @@ regulated UAE bank. This is a working interview demo.
 |---|---|---|
 | 1 | Requirements (FR/NFR) | **Frozen v1.0** (Milestone 1) |
 | 2 | APIs | **Frozen v1.0** (Milestone 1) |
-| 3 | HLD per use case | In discussion |
-| 4 | Scaffold + ADRs | Not started |
+| 3 | HLD per use case | **Frozen v1.0** (Milestone 1) |
+| 4 | Scaffold + ADRs | In review |
 | 5 | Build, milestone by milestone | Not started |
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `gateway/` | AI Gateway, Go data plane (ADR-0003) |
+| `services/control-plane/` | Control Plane API, Python |
+| `services/ui/` | Control Tower UI, Python (FastAPI + Jinja2 + HTMX) |
+| `services/mock-provider/` | Mock LLM, Anthropic Messages API subset |
+| `api/openapi/` | Public API contracts |
+| `deploy/compose/` | Docker Compose stack |
+| `infra/terraform/` | AWS bootstrap (state bucket) and environment |
+| `scripts/` | Secrets and seed scripts |
+| `tools/diagrams/` | Mermaid to SVG/PNG renderer |
+| `docs/` | Requirements, discussions, HLD, ADRs, diagrams, learning path |
+
+## Quick start (local)
+
+```bash
+make setup   # Python dependencies (uv)
+make test    # Go + Python tests
+make lint    # gofmt, go vet, ruff, mypy --strict
+```
 
 ## Documents
 
@@ -26,3 +49,5 @@ regulated UAE bank. This is a working interview demo.
 
 Diagrams: Mermaid sources in `docs/diagrams/src`, PNGs in `docs/diagrams/png`, rendered with `tools/diagrams`.
 - [Learning path and reading list](docs/learning/reading-list.md)
+- [Architecture Decision Records](docs/adr/README.md)
+- [Scaffold and ADRs discussion](docs/discussions/004-scaffold-and-adrs.md)

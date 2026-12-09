@@ -3,3 +3,9 @@ node_modules/
 *.tfstate.*
 .terraform/
 .env
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

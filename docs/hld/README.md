@@ -1,6 +1,6 @@
 # High-Level Design — Milestone 1
 
-- **Status:** **Proposed (not frozen)**
+- **Status:** **FROZEN v1.0** (2026-12-09)
 - **Discussion:** [003-hld](../discussions/003-hld.md)
 - **Inputs:** [Requirements v1.0](../requirements/requirements.md), [APIs v1.0](../discussions/002-apis.md)
 
