@@ -26,7 +26,7 @@
 | `ruff check`, `ruff format --check` | Pass |
 | `mypy --strict` (sources and tests) | Pass |
 | `pytest -W error` | 3 passed |
-| Docker image builds | **Not verified locally** (no Docker daemon in this environment); verified by the CI `images` job |
+| Docker image builds | Not buildable locally (no Docker daemon). **CI run on a918f04: all 6 jobs green**, including the 4 image builds. |
 
 ## Learnings
 
