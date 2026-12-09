@@ -25,3 +25,4 @@ regulated UAE bank. This is a working interview demo.
 - [HLD discussion](docs/discussions/003-hld.md)
 
 Diagrams: Mermaid sources in `docs/diagrams/src`, PNGs in `docs/diagrams/png`, rendered with `tools/diagrams`.
+- [Learning path and reading list](docs/learning/reading-list.md)
