@@ -1,0 +1,20 @@
+flowchart LR
+  admin["Platform admin<br/>(browser)"]
+  ui["Control Tower UI"]
+  cp["Control Plane API"]
+  pg[("PostgreSQL")]
+  gw["AI Gateway"]
+  app["App team<br/>(new consumer)"]
+
+  admin -- "(1) login, open onboarding form" --> ui
+  ui -- "(2) POST /api/v1/teams<br/>POST /api/v1/consumers<br/>(owner, tier, entitled aliases, quotas)" --> cp
+  cp -- "(3) validate: owner set, aliases exist<br/>and approved - insert with created_by" --> pg
+  ui -- "(4) POST /api/v1/consumers/ID/keys" --> cp
+  cp -- "(5) store SHA-256 hash only<br/>bump catalog version" --> pg
+  cp -. "(6) 201 key secret (shown once)" .-> ui
+  ui -. "(7) show key once" .-> admin
+  gw -- "(8) GET /api/v1/gateway/bundle<br/>If-None-Match: v41" --> cp
+  cp -. "(9) 200 signed bundle v42" .-> gw
+  admin -. "(10) hand over key securely" .-> app
+  app -- "(11) first call with new key" --> gw
+  gw -. "(12) 200 (governed)" .-> app

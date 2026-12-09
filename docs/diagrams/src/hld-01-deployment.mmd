@@ -1,0 +1,28 @@
+flowchart TB
+  eng["Engineer laptop<br/>terraform + aws cli"]
+  gh["GitHub Actions<br/>build + scan + SBOM"]
+  ghcr[("GHCR<br/>container images")]
+
+  subgraph acct["AWS account - region me-central-1 (UAE)"]
+    budget["AWS Budgets<br/>alarm to owner email"]
+    ssm[("SSM Parameter Store<br/>/act/* SecureString")]
+    subgraph vpc["VPC - 1 public subnet - NO NAT, NO ALB, NO RDS"]
+      sg["Security group<br/>in: 443, 80 (ACME only)<br/>no SSH port"]
+      subgraph ec2["EC2 instance - encrypted EBS gp3 - IAM instance profile"]
+        compose["docker compose<br/>caddy - gateway - control plane - ui<br/>postgres - mock - otel - tempo - prom - loki - grafana"]
+      end
+    end
+  end
+
+  eng -- "(1) scripts/secrets.sh<br/>put Anthropic key + signing keys<br/>(never in Terraform state)" --> ssm
+  eng -- "(2) terraform apply" --> vpc
+  eng -- "(2) terraform apply" --> budget
+  gh -- "build on push" --> ghcr
+  ec2 -- "(3) cloud-init: install docker,<br/>pull images" --> ghcr
+  compose -- "(4) read secrets via instance role" --> ssm
+  eng -- "(5) seed demo catalog via API<br/>open https://IP.sslip.io" --> sg
+  eng -. "admin shell: SSM Session Manager" .-> ec2
+  eng -- "(6) terraform destroy<br/>removes every billable resource" --> vpc
+
+  classDef ext fill:#fff4e5,stroke:#d97706
+  class gh,ghcr ext

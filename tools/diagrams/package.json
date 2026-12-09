@@ -1,0 +1,11 @@
+{
+  "name": "act-diagrams",
+  "private": true,
+  "description": "Renders Mermaid sources in docs/diagrams/src to PNG",
+  "scripts": {
+    "render": "node render.cjs"
+  },
+  "dependencies": {
+    "mermaid": "11.4.1"
+  }
+}

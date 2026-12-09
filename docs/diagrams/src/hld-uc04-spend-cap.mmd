@@ -1,0 +1,18 @@
+flowchart LR
+  client["Bank app / Agent"]
+  gw["AI Gateway"]
+  ledger["Gateway spend ledger<br/>spent_today from bundle<br/>+ local settled since bundle<br/>+ open reservations"]
+  anth["Anthropic API<br/>(paid provider)"]
+  cp["Control Plane API"]
+  pg[("PostgreSQL<br/>usage_events<br/>daily_spend")]
+
+  client -- "(1) POST /v1/chat/completions" --> gw
+  gw -- "(2) reserve worst-case cost<br/>(input estimate + max_tokens) x price" --> ledger
+  gw -. "(3a) over cap: 429 spend_cap_exceeded<br/>Retry-After until 00:00 Asia/Dubai" .-> client
+  gw -- "(3b) within cap: call provider" --> anth
+  anth -. "(4) response with actual usage" .-> gw
+  gw -- "(5) settle actual cost, release reservation" --> ledger
+  gw -. "(6) 200 response" .-> client
+  gw -- "(7) usage event batch every 5 s" --> cp
+  cp -- "(8) insert events, aggregate per provider per day" --> pg
+  cp -. "(9) next bundle carries spent_today and cap" .-> gw

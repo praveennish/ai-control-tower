@@ -1,0 +1,38 @@
+# UC-3 — Policy bundle sync and fail-closed (D-001)
+
+**Goal:** the gateway is always governed by a verifiable, recent policy, and refuses traffic when it
+is not. **Actors:** Gateway, control plane (system to system), Bank app.
+**Requirements:** P2, N5, A2, B3.
+
+## Component view
+
+![UC-3 components](../diagrams/png/hld-uc03-bundle-sync.png)
+
+## Sequence: start-up, steady state, outage, recovery
+
+![UC-3 sequence](../diagrams/png/hld-uc03-bundle-sync-seq.png)
+
+## Bundle contents
+
+| Section | Content |
+|---|---|
+| Header | `version`, `issued_at`, `expires_at` (= issued_at + max staleness), `profile`, `schema_version` |
+| Catalog | approved providers (region, resident flag), models (price, max data class), routes (alias → targets, version) |
+| Identity | consumer key hashes → consumer, team, entitled aliases, quotas |
+| Spend | per paid provider: `spent_today`, `cap`, `day` (Asia/Dubai) |
+| Signature | Ed25519 over the canonical JSON of everything above |
+
+## Key design points
+
+- **Age is measured from the last signed proof of freshness, not from the last change.** On `304 Not
+  Modified`, the control plane also returns a small **signed heartbeat** (`version`, `issued_at`).
+  Without it, an unchanged catalog would look stale and the gateway would wrongly fail closed.
+- **Atomic swap:** the gateway builds the new in-memory indexes and then swaps a single pointer.
+  Requests never see half a bundle.
+- **Bad signature** → reject, keep the last good bundle, and emit a security log event (Milestone 2
+  routes it to the SIEM).
+- **Start-up** → not ready, and all requests get 503, until the first valid bundle arrives.
+- **Alerting** → `act_policy_bundle_age_seconds` raises a warning at 2 min, well before the 5 min hard
+  stop.
+- **Clock skew** → the age is computed with the gateway's monotonic clock from the time it received the
+  bundle, not by comparing two hosts' wall clocks.

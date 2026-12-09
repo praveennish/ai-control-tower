@@ -1,0 +1,25 @@
+flowchart LR
+  client["Bank app / Agent<br/>sends traceparent"]
+  gw["AI Gateway<br/>span: chat alias<br/>child span: provider call<br/>gen_ai.* attributes"]
+  cp["Control Plane API<br/>spans + logs"]
+  otel["OTel Collector<br/>OTLP receiver<br/>filelog receiver"]
+  tempo[("Tempo")]
+  loki[("Loki")]
+  prom[("Prometheus")]
+  graf["Grafana<br/>provisioned dashboards"]
+  ui["Control Tower UI"]
+  user["Engineer / panel"]
+
+  client -- "(1) request + traceparent" --> gw
+  gw -- "(2) OTLP spans" --> otel
+  cp -- "(2) OTLP spans" --> otel
+  gw -- "(3) JSON logs to stdout with trace_id" --> otel
+  otel -- "(4) traces" --> tempo
+  otel -- "(5) logs" --> loki
+  prom -- "(6) scrape /metrics (exemplars carry trace_id)" --> gw
+  graf -- "(7) query" --> tempo
+  graf -- "(7) query" --> loki
+  graf -- "(7) query" --> prom
+  user -- "(8) open overview" --> ui
+  ui -. "(9) deep link: trace_id / dashboard" .-> graf
+  user -- "(10) metric to exemplar to trace to logs" --> graf

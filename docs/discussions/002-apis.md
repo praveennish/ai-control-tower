@@ -1,7 +1,7 @@
 # 002 — APIs for Milestone 1
 
 - **Date:** 2026-12-09
-- **Status:** **Proposed (not frozen)**
+- **Status:** **FROZEN v1.0** (2026-12-09, Praveen: "Agree all")
 - **Scope:** only the APIs needed by Milestone 1 requirements: L1, L4, B1, B2, B3, B6, A1, A2, C8, E1–E3, M1, M3, N5
 
 For every API this document answers four questions: **when** it is called, **why** it exists, **where**
@@ -174,10 +174,10 @@ fake inside the gateway?
 
 | # | Question | Recommendation | Decision |
 |---|---|---|---|
-| Q1 | Consumer API style | OpenAI-compatible only | _pending_ |
-| Q2 | Catalog resources | Typed | _pending_ |
-| Q3 | Bundle distribution | Pull every 15 s | _pending_ |
-| Q4 | Gateway-to-control-plane authentication | Service token now, mTLS backlog | _pending_ |
-| Q5 | Mock provider | Separate service, Anthropic API subset | _pending_ |
-| Q6 | UI access | API only | _pending_ |
-| Q7 | Contract style | Contract-first public, code-first internal | _pending_ |
+| Q1 | Consumer API style | OpenAI-compatible only | **Agreed** |
+| Q2 | Catalog resources | Typed | **Agreed** |
+| Q3 | Bundle distribution | Pull every 15 s | **Agreed** |
+| Q4 | Gateway-to-control-plane authentication | Service token now, mTLS backlog | **Agreed** |
+| Q5 | Mock provider | Separate service, Anthropic API subset | **Agreed** |
+| Q6 | UI access | API only | **Agreed** |
+| Q7 | Contract style | Contract-first public, code-first internal | **Agreed** |

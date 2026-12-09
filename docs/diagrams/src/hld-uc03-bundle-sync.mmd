@@ -1,0 +1,18 @@
+flowchart LR
+  client["Bank app / Agent"]
+  gw["AI Gateway"]
+  state["Gateway state<br/>current bundle vN<br/>issued_at - age clock<br/>/readyz = age within limit"]
+  cp["Control Plane API"]
+  pg[("PostgreSQL")]
+  ssm[("SSM<br/>signing private key")]
+  prom["Prometheus<br/>act_policy_bundle_age_seconds"]
+
+  cp -. "(0) load Ed25519 private key at start" .-> ssm
+  gw -- "(1) every 15 s: GET /api/v1/gateway/bundle<br/>If-None-Match: vN" --> cp
+  cp -- "(2) build snapshot of approved assets" --> pg
+  cp -. "(3) 304 unchanged OR 200 bundle vN+1 + signature" .-> gw
+  gw -- "(4) verify signature with public key,<br/>atomic swap, reset age clock" --> state
+  client -- "(5) request" --> gw
+  gw -. "(6a) age within 5 min: serve governed" .-> client
+  gw -. "(6b) age over 5 min: 503 governance_unavailable<br/>+ Retry-After, /readyz not ready" .-> client
+  prom -- "(7) scrape bundle age, alert before expiry" --> gw

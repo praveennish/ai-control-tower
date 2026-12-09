@@ -1,0 +1,57 @@
+flowchart TB
+  client["Bank app / Agent<br/>(demo client)"]
+  admin["Platform admin<br/>(browser)"]
+
+  subgraph aws["AWS me-central-1 (UAE) - single EC2 host - docker compose"]
+    caddy["Edge proxy - Caddy - TLS :443"]
+    subgraph dp["DATA PLANE"]
+      gw["AI Gateway<br/>Go"]
+      mock["Mock LLM provider<br/>Anthropic API subset - Python"]
+    end
+    subgraph cpl["CONTROL PLANE"]
+      ui["Control Tower UI<br/>Python - FastAPI + Jinja + HTMX"]
+      cp["Control Plane API<br/>Python - FastAPI"]
+      pg[("PostgreSQL<br/>catalog - usage")]
+    end
+    subgraph obs["OBSERVABILITY"]
+      otel["OTel Collector"]
+      tempo[("Tempo - traces")]
+      loki[("Loki - logs")]
+      prom[("Prometheus - metrics")]
+      graf["Grafana"]
+    end
+  end
+
+  anth["Anthropic API<br/>NON-RESIDENT - outside UAE"]
+  ssm[("AWS SSM Parameter Store<br/>secrets - signing keys")]
+
+  client -- "HTTPS /v1/*" --> caddy
+  admin -- "HTTPS /" --> caddy
+  caddy -- "/v1/*" --> gw
+  caddy -- "/" --> ui
+  caddy -- "/grafana" --> graf
+  ui -- "REST /api/v1" --> cp
+  cp --> pg
+  gw -- "pull signed policy bundle (15 s)" --> cp
+  gw -- "usage events (5 s)" --> cp
+  gw -- "profile dev" --> mock
+  gw -- "profile test / demo" --> anth
+  gw -- "OTLP" --> otel
+  cp -- "OTLP" --> otel
+  otel --> tempo
+  otel --> loki
+  prom -- "scrape" --> gw
+  graf --> tempo
+  graf --> loki
+  graf --> prom
+  gw -. "secrets at start" .-> ssm
+  cp -. "secrets at start" .-> ssm
+
+  classDef ext fill:#fff4e5,stroke:#d97706
+  classDef dpc fill:#e8f1ff,stroke:#2563eb
+  classDef cpc fill:#eafaf0,stroke:#16a34a
+  classDef obc fill:#f3e8ff,stroke:#7c3aed
+  class anth,ssm ext
+  class gw,mock,caddy dpc
+  class cp,ui,pg cpc
+  class otel,tempo,prom,loki,graf obc

@@ -1,0 +1,37 @@
+sequenceDiagram
+  autonumber
+  participant C as Bank app / Agent
+  participant G as AI Gateway
+  participant CP as Control Plane
+  participant DB as PostgreSQL
+
+  Note over G: start-up: no bundle yet, /readyz = 503, all requests 503
+  G->>CP: GET /api/v1/gateway/bundle (service token)
+  CP->>DB: snapshot approved assets, routes, key hashes, caps
+  CP-->>G: 200 bundle v1 + Ed25519 signature
+  G->>G: verify signature, install v1, age clock = 0, ready
+  loop every 15 s
+    G->>CP: GET bundle, If-None-Match: v1
+    alt nothing changed
+      CP-->>G: 304 Not Modified (age clock reset)
+    else catalog changed
+      CP-->>G: 200 bundle v2 + signature
+      G->>G: verify, atomic swap
+    else bad signature
+      G->>G: reject, keep v1, emit security log event
+    end
+  end
+  Note over CP: control plane goes down
+  loop every 15 s
+    G-xCP: GET bundle fails
+    G->>G: keep last good bundle, age grows
+  end
+  C->>G: request at age 3 min
+  G-->>C: 200 governed by bundle v2
+  C->>G: request at age 5 min 1 s
+  G-->>C: 503 governance_unavailable + Retry-After: 15
+  Note over CP: control plane recovers
+  G->>CP: GET bundle
+  CP-->>G: 200 bundle v2 (fresh issued_at)
+  C->>G: request
+  G-->>C: 200 governed

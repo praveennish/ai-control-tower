@@ -1,0 +1,37 @@
+sequenceDiagram
+  autonumber
+  participant C as Bank app / Agent
+  participant E as Edge (Caddy)
+  participant G as AI Gateway
+  participant P as Provider (mock or Anthropic)
+  participant CP as Control Plane
+  participant O as OTel Collector
+
+  C->>E: POST /v1/chat/completions (Bearer key, model=alias, traceparent)
+  E->>G: forward
+  G->>G: start span, assign X-Request-Id
+  alt bundle older than POLICY_MAX_STALENESS
+    G-->>C: 503 governance_unavailable + Retry-After
+  else key hash unknown or revoked
+    G-->>C: 401 invalid_api_key
+  else alias missing, not entitled, or asset not approved
+    G-->>C: 404 model_not_found
+  else spend cap would be exceeded (reservation)
+    G-->>C: 429 spend_cap_exceeded + Retry-After (to 00:00 Asia/Dubai)
+  else governed request allowed
+    G->>G: resolve route vN, translate OpenAI to Anthropic Messages
+    G->>P: POST /v1/messages (API key from SSM, held in memory)
+    alt provider error or timeout
+      P-->>G: 5xx / timeout
+      G-->>C: 502 upstream_error / 504 upstream_timeout
+    else success
+      P-->>G: 200 Messages response (usage tokens)
+      G->>G: translate to OpenAI format, settle spend reservation
+      G-->>C: 200 + X-ACT-Route, X-ACT-Profile, X-ACT-Policy-Version
+    end
+  end
+  par asynchronous, never blocks the response
+    G-)CP: usage event batch (no prompt content)
+  and
+    G-)O: span with gen_ai.* attributes
+  end
