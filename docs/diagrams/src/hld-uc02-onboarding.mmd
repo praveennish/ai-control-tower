@@ -1,20 +1,23 @@
 flowchart LR
-  admin["Platform admin<br/>(browser)"]
-  ui["Control Tower UI"]
-  cp["Control Plane API"]
+  admin["Platform<br/>admin"]
+  ui["Control<br/>Tower UI"]
+  cp["Control<br/>Plane API"]
   pg[("PostgreSQL")]
-  gw["AI Gateway"]
-  app["App team<br/>(new consumer)"]
+  gw["AI<br/>Gateway"]
+  app["App team"]
 
-  admin -- "(1) login, open onboarding form" --> ui
-  ui -- "(2) POST /api/v1/teams<br/>POST /api/v1/consumers<br/>(owner, tier, entitled aliases, quotas)" --> cp
-  cp -- "(3) validate: owner set, aliases exist<br/>and approved - insert with created_by" --> pg
-  ui -- "(4) POST /api/v1/consumers/ID/keys" --> cp
-  cp -- "(5) store SHA-256 hash only<br/>bump catalog version" --> pg
-  cp -. "(6) 201 key secret (shown once)" .-> ui
-  ui -. "(7) show key once" .-> admin
-  gw -- "(8) GET /api/v1/gateway/bundle<br/>If-None-Match: v41" --> cp
-  cp -. "(9) 200 signed bundle v42" .-> gw
-  admin -. "(10) hand over key securely" .-> app
-  app -- "(11) first call with new key" --> gw
-  gw -. "(12) 200 (governed)" .-> app
+  admin -->|"(1) onboarding form"| ui
+  ui -->|"(2) create consumer"| cp
+  cp -->|"(3) validate + store"| pg
+  ui -->|"(4) issue key"| cp
+  cp -->|"(5) store hash only"| pg
+  cp -.->|"(6) key, shown once"| ui
+  ui -.->|"(7)"| admin
+  gw -->|"(8) poll bundle"| cp
+  cp -.->|"(9) bundle v+1"| gw
+  admin -.->|"(10) hand over key"| app
+  app -->|"(11) first call"| gw
+  gw -.->|"(12) 200"| app
+
+  classDef cpc fill:#eafaf0,stroke:#16a34a,stroke-width:2px
+  class ui,cp,pg cpc

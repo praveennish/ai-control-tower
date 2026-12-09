@@ -4,7 +4,7 @@
 correlated with logs and metrics in one place. **Actors:** Engineer or panel, all services.
 **Requirements:** E1, E2, E3, M3, N12.
 
-![UC-5](../diagrams/png/hld-uc05-telemetry.png)
+![UC-5](../diagrams/svg/hld-uc05-telemetry.svg)
 
 ## Signals
 

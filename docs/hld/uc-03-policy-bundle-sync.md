@@ -6,11 +6,11 @@ is not. **Actors:** Gateway, control plane (system to system), Bank app.
 
 ## Component view
 
-![UC-3 components](../diagrams/png/hld-uc03-bundle-sync.png)
+![UC-3 components](../diagrams/svg/hld-uc03-bundle-sync.svg)
 
 ## Sequence: start-up, steady state, outage, recovery
 
-![UC-3 sequence](../diagrams/png/hld-uc03-bundle-sync-seq.png)
+![UC-3 sequence](../diagrams/svg/hld-uc03-bundle-sync-seq.svg)
 
 ## Bundle contents
 

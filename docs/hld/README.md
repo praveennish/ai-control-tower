@@ -6,7 +6,7 @@
 
 ## 1. Container view
 
-![Container view](../diagrams/png/hld-00-container-view.png)
+![Container view](../diagrams/svg/hld-00-container-view.svg)
 
 | Component | Language | Responsibility (Milestone 1) | Requirements |
 |---|---|---|---|
@@ -25,7 +25,7 @@ the gateway fails closed (D-001).
 
 ## 2. Deployment view
 
-![Deployment view](../diagrams/png/hld-01-deployment.png)
+![Deployment view](../diagrams/svg/hld-01-deployment.svg)
 
 **Cost-driven choices** (P6). Nothing here is provisioned until the owner approves the spend.
 

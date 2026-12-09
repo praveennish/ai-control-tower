@@ -4,7 +4,7 @@
 concurrent requests and more than one gateway. **Actors:** Bank app, gateway, control plane.
 **Requirements:** L4, N17, H1 (foundation).
 
-![UC-4](../diagrams/png/hld-uc04-spend-cap.png)
+![UC-4](../diagrams/svg/hld-uc04-spend-cap.svg)
 
 ## Steps
 

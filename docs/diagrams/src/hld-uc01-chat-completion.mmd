@@ -1,26 +1,21 @@
 flowchart LR
-  client["Bank app / Agent"]
-  caddy["Edge proxy<br/>Caddy TLS"]
-  gw["AI Gateway (Go)"]
-  checks["Gateway checks - in memory, no network<br/>a. bundle fresh? (D-001)<br/>b. SHA-256(key) to consumer<br/>c. consumer + asset approved and owned<br/>d. alias entitled, resolve route vN<br/>e. spend cap reservation"]
-  mock["Mock provider<br/>(profile dev)"]
-  anth["Anthropic API<br/>(profile test / demo)"]
-  cp["Control Plane API"]
-  otel["OTel Collector"]
+  client["Bank app /<br/>Agent"]
+  caddy["Edge<br/>(Caddy)"]
+  gw["AI Gateway<br/>(3) in-memory checks"]
+  prov["Provider<br/>mock or Anthropic"]
+  cp["Control<br/>Plane"]
+  otel["OTel<br/>Collector"]
 
-  client -- "(1) POST /v1/chat/completions<br/>Bearer key - model=alias - traceparent" --> caddy
-  caddy -- "(2) forward" --> gw
-  gw -- "(3) evaluate" --> checks
-  gw -- "(4a) POST /v1/messages" --> mock
-  gw -- "(4b) POST /v1/messages" --> anth
-  mock -. "(5) Messages response" .-> gw
-  anth -. "(5) Messages response" .-> gw
-  gw -. "(6) 200 OpenAI format<br/>X-Request-Id - X-ACT-Route<br/>X-ACT-Profile - X-ACT-Policy-Version" .-> caddy
-  caddy -. "(7) response" .-> client
-  gw -- "(8) async: usage event batch" --> cp
-  gw -- "(9) async: span gen_ai.* (OTLP)" --> otel
+  client -->|"(1) POST /v1/chat/completions"| caddy
+  caddy -->|"(2)"| gw
+  gw -->|"(4) POST /v1/messages"| prov
+  prov -.->|"(5) response"| gw
+  gw -.->|"(6) 200 OK"| caddy
+  caddy -.->|"(7)"| client
+  gw -->|"(8) usage events"| cp
+  gw -->|"(9) span"| otel
 
-  classDef ext fill:#fff4e5,stroke:#d97706
-  classDef note fill:#fffbe6,stroke:#999,stroke-dasharray: 4 3
-  class anth ext
-  class checks note
+  classDef ext fill:#fff4e5,stroke:#d97706,stroke-width:2px
+  classDef dpc fill:#e8f1ff,stroke:#2563eb,stroke-width:2px
+  class prov ext
+  class gw dpc

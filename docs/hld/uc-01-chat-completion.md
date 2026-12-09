@@ -6,11 +6,11 @@ provider the route and profile select. **Actors:** Bank app or agent.
 
 ## Component view (numbered request and response)
 
-![UC-1 components](../diagrams/png/hld-uc01-chat-completion.png)
+![UC-1 components](../diagrams/svg/hld-uc01-chat-completion.svg)
 
 ## Sequence (including every refusal path)
 
-![UC-1 sequence](../diagrams/png/hld-uc01-chat-completion-seq.png)
+![UC-1 sequence](../diagrams/svg/hld-uc01-chat-completion-seq.svg)
 
 ## Steps
 

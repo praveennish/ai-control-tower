@@ -3,7 +3,7 @@
 **Goal:** a clean, cheap, repeatable cloud environment for each build or demo session.
 **Actors:** Engineer (Praveen). **Requirements:** L5, L6, C8, N8, N16, N17, N18.
 
-![Deployment](../diagrams/png/hld-01-deployment.png)
+![Deployment](../diagrams/svg/hld-01-deployment.svg)
 
 ## Flow
 

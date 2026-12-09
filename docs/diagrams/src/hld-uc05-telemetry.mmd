@@ -1,25 +1,24 @@
 flowchart LR
-  client["Bank app / Agent<br/>sends traceparent"]
-  gw["AI Gateway<br/>span: chat alias<br/>child span: provider call<br/>gen_ai.* attributes"]
-  cp["Control Plane API<br/>spans + logs"]
-  otel["OTel Collector<br/>OTLP receiver<br/>filelog receiver"]
-  tempo[("Tempo")]
-  loki[("Loki")]
-  prom[("Prometheus")]
-  graf["Grafana<br/>provisioned dashboards"]
-  ui["Control Tower UI"]
-  user["Engineer / panel"]
+  client["Bank app<br/>(traceparent)"]
+  gw["AI Gateway"]
+  cp["Control<br/>Plane"]
+  otel["OTel<br/>Collector"]
+  tempo[("Tempo<br/>traces")]
+  loki[("Loki<br/>logs")]
+  prom[("Prometheus<br/>metrics")]
+  graf["Grafana"]
+  user["Engineer"]
 
-  client -- "(1) request + traceparent" --> gw
-  gw -- "(2) OTLP spans" --> otel
-  cp -- "(2) OTLP spans" --> otel
-  gw -- "(3) JSON logs to stdout with trace_id" --> otel
-  otel -- "(4) traces" --> tempo
-  otel -- "(5) logs" --> loki
-  prom -- "(6) scrape /metrics (exemplars carry trace_id)" --> gw
-  graf -- "(7) query" --> tempo
-  graf -- "(7) query" --> loki
-  graf -- "(7) query" --> prom
-  user -- "(8) open overview" --> ui
-  ui -. "(9) deep link: trace_id / dashboard" .-> graf
-  user -- "(10) metric to exemplar to trace to logs" --> graf
+  client -->|"(1)"| gw
+  gw -->|"(2) spans + logs"| otel
+  cp -->|"(2)"| otel
+  otel -->|"(3)"| tempo
+  otel -->|"(3)"| loki
+  prom -->|"(4) scrape"| gw
+  graf --> tempo
+  graf --> loki
+  graf --> prom
+  user -->|"(5) metric, trace, logs"| graf
+
+  classDef obc fill:#f3e8ff,stroke:#7c3aed,stroke-width:2px
+  class otel,tempo,loki,prom,graf obc

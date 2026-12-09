@@ -4,7 +4,7 @@
 call the gateway within one bundle refresh. **Actors:** Platform admin, App team.
 **Requirements:** A1, A2, B3, M1.
 
-![UC-2](../diagrams/png/hld-uc02-onboarding.png)
+![UC-2](../diagrams/svg/hld-uc02-onboarding.svg)
 
 ## Steps
 
