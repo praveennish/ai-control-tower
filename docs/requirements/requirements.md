@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | **0.2 (DRAFT, not frozen)** |
+| Version | **1.0 — FROZEN for Milestone 1** (Milestones 2 to 5 provisional) |
 | Date | 2026-12-09 |
 | Owner | Praveen |
 | Discussion log | [001-requirements](../discussions/001-requirements.md) |
@@ -23,7 +23,7 @@ software, controls and evidence.
 | # | Principle | Meaning |
 |---|---|---|
 | P1 | **Fail closed for controls, fail open for conveniences** | If authorisation, residency, PII or audit cannot be applied, the request is refused. If the cache, healing or telemetry export fails, traffic continues. |
-| P2 | **Governed or not served** | No request is served without current, verifiable governance. Behaviour when the control plane is down is open decision **D-001**. |
+| P2 | **Governed or not served** | No request is served without current, verifiable governance. The gateway enforces a **signed policy bundle** with a maximum age (default 5 min). Past that age it fails closed with `503 governance_unavailable` + `Retry-After` (D-001, option B). |
 | P3 | **Three lines of defence** | The Control Tower is the first line: it operates controls and collects evidence. It routes security events to Cybersecurity, escalates risk acceptance to Risk (second line) and never self-approves. Internal Audit (third line) gets read-only evidence. |
 | P4 | **Honest data residency** | Every endpoint is tagged with its processing region. The Anthropic API is **non-resident** and receives Public/Internal data only. Confidential data and above go to in-region endpoints only. **Synthetic data only** in the demo. |
 | P5 | **Evidence by default** | Every control produces machine-generated, timestamped, tamper-evident evidence. |
@@ -155,10 +155,10 @@ demo with seeded data and one-click reset.
 | N2 | Throughput | At least 200 RPS against the mock provider on the demo instance (verified with a lightweight load script) | 3 |
 | N3 | Control-plane API and UI | API p95 < 300 ms; UI pages < 2 s | 1 |
 | N4 | Availability design | Designed for 99.9%. The demo runs on a single instance, and the scale-out path is documented. | 1 |
-| N5 | Control-plane dependency | **Open decision D-001** (strict vs bounded staleness, then fail closed) | 1 |
+| N5 | Control-plane dependency | **Bounded staleness, then fail closed** (D-001 = B). The gateway serves governed traffic from a signed bundle no older than `POLICY_MAX_STALENESS` (default 5 min). After that it returns 503 + `Retry-After`. Verified by a test that stops the control plane. | 1 |
 | N6 | Failure semantics | P1 is tested explicitly for every control | 2 |
 | N7 | Security baseline | TLS everywhere; OWASP ASVS L2 for APIs; OWASP LLM Top 10 coverage matrix; least privilege; non-root containers; SBOM | 1–2 |
-| N8 | Data residency | Demo infrastructure in AWS **me-central-1 (UAE)**. Anthropic is the only non-resident endpoint and is flagged as such. Synthetic data only. | 1 |
+| N8 | Data residency | Demo infrastructure in AWS **me-central-1 (UAE)** (opt-in availability to be confirmed by owner). Anthropic is the only non-resident endpoint and is flagged as such. Synthetic data only. | 1 |
 | N9 | Encryption at rest | Encrypted volumes and database; token or redaction material under a separate key | 2 |
 | N10 | Retention | Audit at least 5 years (configurable, per records policy); traces 30 days; prompt payloads none by default | 2 |
 | N11 | Auditability | Every admin action records who, what, when and why; the hash chain is verifiable | 2 |
@@ -213,4 +213,4 @@ demo with seeded data and one-click reset.
 |---|---|---|---|
 | 0.1 | 2026-12-09 | — | Initial draft (chat) |
 | 0.2 | 2026-12-09 | — | Milestones, M-only scope, AWS/Terraform, cost rules, D-001 opened |
-| 1.0 | | _Praveen_ | _pending_ |
+| 1.0 | 2026-12-09 | Praveen | Frozen for Milestone 1. D-001 = B. Milestones 2 to 5 provisional; re-analysed after Milestone 1. |

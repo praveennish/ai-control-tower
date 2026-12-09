@@ -1,0 +1,183 @@
+# 002 — APIs for Milestone 1
+
+- **Date:** 2026-12-09
+- **Status:** **Proposed (not frozen)**
+- **Scope:** only the APIs needed by Milestone 1 requirements: L1, L4, B1, B2, B3, B6, A1, A2, C8, E1–E3, M1, M3, N5
+
+For every API this document answers four questions: **when** it is called, **why** it exists, **where**
+it is used (who calls it), and **who maintains it**.
+
+## Summary
+
+| # | API | Owner component | Caller | Audience |
+|---|---|---|---|---|
+| 1 | `POST /v1/chat/completions` | Gateway (Go) | Bank apps and agents | **External contract** (consumers) |
+| 2 | `GET /v1/models` | Gateway (Go) | Bank apps, SDKs | External contract |
+| 3 | `GET /healthz` `/readyz` `/metrics` | Gateway and control plane | Docker/ELB health checks, Prometheus | Operations (internal) |
+| 4 | Catalog API `/api/v1/{providers,models,routes,consumers,teams,agents,mcp-servers}` | Control plane (Python) | UI, seed scripts, CI | Platform admin (internal) |
+| 5 | Consumer key API `/api/v1/consumers/{id}/keys` | Control plane | UI, onboarding | Platform admin (internal) |
+| 6 | **Policy bundle API** `GET /api/v1/gateway/bundle` | Control plane | Gateway | **Service-to-service** (D-001) |
+| 7 | **Usage events API** `POST /api/v1/gateway/usage-events` | Control plane | Gateway | Service-to-service (spend cap L4) |
+| 8 | System API `GET /api/v1/system` | Control plane | UI | Internal |
+| 9 | Mock provider (Anthropic Messages API subset) | Mock provider | Gateway (dev and demo profiles) | Test double |
+
+Interfaces we **consume but do not design**: Anthropic Messages API (outbound), OTLP (traces to the
+OpenTelemetry Collector), Prometheus scrape format, AWS SSM Parameter Store.
+
+---
+
+## 1. `POST /v1/chat/completions` — the consumer contract
+
+- **Why:** a single, provider-neutral contract for every AI call in the bank. The OpenAI-compatible
+  shape is the de facto industry standard, so LangChain, LangGraph, CrewAI and the OpenAI SDKs work
+  just by changing `base_url`. The provider (mock, Anthropic, or a future in-region model) is hidden
+  behind a **logical model alias**.
+- **When:** on every LLM call by a bank application or agent.
+- **Where:** bank applications and agents → gateway → provider adapter.
+- **Maintained by:** Platform team. This is a **public contract**: versioned by path (`/v1`), with
+  breaking changes only in `/v2` and deprecation headers (B12, backlog).
+- **Request:** OpenAI chat-completions subset (`model` = alias, `messages`, `max_tokens`,
+  `temperature`, `tools`, `tool_choice`). Headers:
+  - `Authorization: Bearer <consumer key>`
+  - `traceparent` (W3C)
+  - optional `X-Data-Classification` (accepted now, enforced from Milestone 2)
+  - optional `X-Agent-Run-Id` / `X-Agent-Step-Id`
+- **Response:** OpenAI shape, translated from the provider's response. Headers:
+  - `X-Request-Id`
+  - `X-ACT-Route` (alias → physical model, route version)
+  - `X-ACT-Profile` (`dev`/`test`/`demo`)
+  - `X-ACT-Policy-Version` (bundle version)
+- **Errors:** OpenAI error envelope plus our codes:
+
+| HTTP | `code` | When |
+|---|---|---|
+| 401 | `invalid_api_key` | Unknown or revoked consumer key |
+| 404 | `model_not_found` | Alias does not exist or the consumer is not entitled to it (deliberately indistinguishable) |
+| 429 | `spend_cap_exceeded` | Daily provider spend cap reached (L4), with `Retry-After` until the reset |
+| 503 | `governance_unavailable` | Policy bundle older than the maximum staleness (D-001), with `Retry-After` |
+| 502 | `upstream_error` | Provider failed |
+| 504 | `upstream_timeout` | Provider timed out |
+
+**Decision Q1:** expose only the OpenAI-compatible API (recommended), or also an Anthropic-native
+`/v1/messages`? Trade-off: one contract and one place to apply controls, versus losing some
+Anthropic-specific features (prompt caching hints, extended thinking) through translation.
+
+## 2. `GET /v1/models`
+
+- **Why:** SDK model discovery. It also shows entitlement: a consumer sees **only** the aliases it is
+  allowed to use (A2).
+- **When:** application start-up, SDK discovery, the demo.
+- **Where / maintained by:** consumers / Platform team (public contract).
+
+## 3. Health and metrics
+
+- `GET /healthz`: is the process alive? (liveness)
+- `GET /readyz`: **ready only if the gateway holds a valid policy bundle within the staleness limit**
+  (D-001), so load balancers stop sending traffic to an ungoverned instance.
+- `GET /metrics`: Prometheus scrape (E2).
+- **Where:** internal network only; never exposed through the public endpoint.
+
+## 4. Catalog API (control plane)
+
+- **Why:** the single source of truth for *what AI assets exist, who owns them, where they run, and
+  what data they may receive* (A1). The gateway routes only to approved, owned assets (A2).
+- **When:** at onboarding and change time (low frequency), never per request.
+- **Where:** the Control Tower UI, demo seed scripts, and CI later (GitOps).
+- **Maintained by:** Platform team. Internal and versioned `/api/v1`. OpenAPI generated by FastAPI, with
+  a committed snapshot and a CI breaking-change check.
+- **Resources (typed, recommended):**
+
+| Resource | Key fields |
+|---|---|
+| `teams` | name, cost centre |
+| `providers` | type (`mock`/`anthropic`), **region**, **resident (bool)**, base URL, secret reference (SSM path, never the secret) |
+| `models` | provider, provider model id, **max data classification**, price per million tokens in/out, lifecycle state |
+| `routes` | **alias** → ordered targets, **version**, state (versioned so we can roll back) |
+| `consumers` | app name, owning team, risk tier, entitled aliases, quotas, lifecycle state |
+| `agents`, `mcp-servers` | registered in Milestone 1 (owner, tier, region, state); enforced from Milestone 2 |
+
+Every asset carries: `owner`, `team`, `risk_tier`, `lifecycle_state`, `created_by`, `updated_by`,
+timestamps.
+
+**Decision Q2:** typed resources (recommended: clearer contracts and validation) or one generic
+`/assets` resource with a `type` field?
+
+## 5. Consumer key API
+
+- `POST /api/v1/consumers/{id}/keys`: issues a key. **The secret is shown exactly once.** Only a
+  hash (SHA-256 of a high-entropy key) is stored and distributed to the gateway.
+- `DELETE /api/v1/consumers/{id}/keys/{key_id}`: revokes a key. It is enforced on the gateway at the
+  next bundle refresh (seconds).
+- **Why:** B3. Per-consumer identity is the anchor for attribution, quotas and audit.
+
+## 6. Policy bundle API — the heart of D-001
+
+- `GET /api/v1/gateway/bundle` with `If-None-Match: <version>` → `200` with a new bundle, or `304`
+  unchanged.
+- **Contents:** catalog snapshot (approved assets only), routes, consumer key hashes and entitlements,
+  quotas, spend-cap state, profile, `issued_at`, `version`, **Ed25519 signature**.
+- **When:** the gateway polls every 15 s (configurable), and also at start-up. The gateway refuses
+  traffic until it has its first valid bundle.
+- **Why pull, not push:** simpler, works through firewalls, scales to N gateways, and the gateway owns
+  its own freshness clock, which is exactly what D-001 needs. Push would need the control plane to
+  track every gateway.
+- **Why signed:** the gateway can prove the policy came from the control plane and was not tampered
+  with on disk or in transit. This is also an audit talking point.
+- **Staleness:** `now − issued_at > POLICY_MAX_STALENESS` → fail closed (503 + `Retry-After`) and
+  `/readyz` returns not ready.
+- **Gateway authentication (Milestone 1):** a service token held in SSM. **mTLS is the production
+  answer** (backlog).
+
+**Decision Q3:** pull every 15 s (recommended) or push?
+**Decision Q4:** service token for Milestone 1 with mTLS in the backlog (recommended), or mTLS now?
+
+## 7. Usage events API
+
+- `POST /api/v1/gateway/usage-events` with a batch of `{request_id, consumer, alias, model, provider,
+  tokens_in, tokens_out, cost_usd, status, latency_ms, trace_id, ts}`.
+- **When:** the gateway flushes every few seconds and on shutdown.
+- **Why:** the **daily spend cap (L4) must be global** across gateway instances. The control plane
+  aggregates spend and returns the cap state in the next bundle. Each gateway also keeps a local
+  counter, so a single instance can never overshoot by more than one flush interval. These events are
+  also the foundation for FinOps (H1–H3, Milestone 5).
+- **Contains no prompt or response content** (C7).
+
+## 8. System API
+
+- `GET /api/v1/system` → active profile, component versions, latest bundle version, and each
+  gateway's last fetch time (staleness clock).
+- **Why:** L1 (profile visible in the UI) and the D-001 demo moment.
+
+## 9. Mock provider
+
+- **Recommendation:** a separate small service that implements a **subset of the Anthropic Messages
+  API**, so that in `dev` the gateway exercises **the same Anthropic adapter code path** it uses
+  against the real Anthropic API. High test fidelity at zero cost.
+- Behaviour configured by environment variables in Milestone 1 (latency, error rate). The runtime
+  fault-injection admin API (D3) arrives in Milestone 3.
+- From Milestone 2, a second instance tagged `region=me-central-1, resident=true` plays the
+  **in-region model** for the residency story.
+
+**Decision Q5:** mock as a separate service speaking the Anthropic API (recommended), or a built-in
+fake inside the gateway?
+
+## Cross-cutting decisions
+
+- **Q6, UI access:** the UI calls the control-plane API only and never reads the database directly
+  (recommended). The UI is just another client, so every UI action is an audited API call.
+- **Q7, contract style:**
+  - consumer API (1–2): **contract-first OpenAPI YAML** in `api/`, because it is a public contract;
+  - control-plane APIs: code-first FastAPI with a committed OpenAPI snapshot and a CI diff check.
+  - Recommended.
+
+## Decisions
+
+| # | Question | Recommendation | Decision |
+|---|---|---|---|
+| Q1 | Consumer API style | OpenAI-compatible only | _pending_ |
+| Q2 | Catalog resources | Typed | _pending_ |
+| Q3 | Bundle distribution | Pull every 15 s | _pending_ |
+| Q4 | Gateway-to-control-plane authentication | Service token now, mTLS backlog | _pending_ |
+| Q5 | Mock provider | Separate service, Anthropic API subset | _pending_ |
+| Q6 | UI access | API only | _pending_ |
+| Q7 | Contract style | Contract-first public, code-first internal | _pending_ |

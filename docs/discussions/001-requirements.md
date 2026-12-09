@@ -1,8 +1,8 @@
 # 001 — Requirements discussion
 
 - **Date:** 2026-12-09
-- **Status:** In progress (requirements **not yet frozen**)
-- **Output:** [`docs/requirements/requirements.md`](../requirements/requirements.md) (v0.2 draft)
+- **Status:** **Frozen v1.0 for Milestone 1.** Milestones 2 to 5 are provisional and will be re-analysed after Milestone 1.
+- **Output:** [`docs/requirements/requirements.md`](../requirements/requirements.md) (v1.0)
 
 ## Round 1 — Claude proposed draft v0.1
 
@@ -61,9 +61,17 @@
 | A | Strict: every request depends on a live control plane; 503 + `Retry-After` otherwise |
 | B | **Bounded staleness then fail closed (recommended)** |
 
-**Decision:** _pending Praveen_
+**Decision (Round 2): Option B, bounded staleness then fail closed.** Praveen accepted Claude's recommendation. This can be revisited after Milestone 1 if the demo shows otherwise.
+
+## Round 2 — Freeze
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | D-001 | **Option B**: the gateway enforces a signed policy bundle up to a maximum age (default 5 min); after that it fails closed with `503 governance_unavailable` + `Retry-After` |
+| 2 | Milestones | **Milestone 1 accepted.** Build it, then analyse the next milestone. Milestones 2 to 5 stay provisional. |
+| 3 | NFRs | Accepted as is for Milestone 1 |
+| 4 | Region | AWS **me-central-1 (UAE)**, with opt-in availability **to be confirmed by Praveen** |
 
 ## Next step
 
-Praveen reviews `requirements.md` v0.2 (milestones, M scope, S backlog) and decides D-001.
-After that the requirements are frozen as v1.0.
+Phase 2: APIs for Milestone 1. See [002-apis](002-apis.md).
