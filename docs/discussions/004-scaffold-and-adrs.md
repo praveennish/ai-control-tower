@@ -1,7 +1,7 @@
 # 004 — Scaffold and ADRs
 
 - **Date:** 2026-12-09
-- **Status:** **In review**: two ADRs are Proposed (0023, 0024)
+- **Status:** **Closed** (2026-12-10): ADR-0023 and ADR-0024 accepted by Praveen ("accept both")
 
 ## What was produced
 
@@ -37,5 +37,5 @@
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0023](../adr/0023-python-tooling-uv-workspace-ruff-mypy-strict-pytest.md) | uv workspace, Ruff, mypy strict, pytest, Python 3.12 | _Proposed_ |
-| [0024](../adr/0024-go-tooling-standard-library-first-slog-go-vet-and-race-tests.md) | Go standard library first, `slog` instead of zap, Go 1.24 | _Proposed_ |
+| [0023](../adr/0023-python-tooling-uv-workspace-ruff-mypy-strict-pytest.md) | uv workspace, Ruff, mypy strict, pytest, Python 3.12 | **Accepted** |
+| [0024](../adr/0024-go-tooling-standard-library-first-slog-go-vet-and-race-tests.md) | Go standard library first, `slog` instead of zap, Go 1.24 | **Accepted** |

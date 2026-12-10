@@ -28,8 +28,8 @@ ADRs are immutable once **Accepted**. To change a decision, add a new ADR that s
 | [0020](0020-logs-as-json-on-stdout-collected-into-loki.md) | Logs as JSON on stdout, collected into Loki | observability | Accepted |
 | [0021](0021-fail-closed-for-controls-fail-open-for-conveniences.md) | Fail closed for controls, fail open for conveniences | principle | Accepted |
 | [0022](0022-secrets-in-ssm-parameter-store-never-in-terraform-state.md) | Secrets in SSM Parameter Store, never in Terraform state | security | Accepted |
-| [0023](0023-python-tooling-uv-workspace-ruff-mypy-strict-pytest.md) | Python tooling: uv workspace, Ruff, mypy strict, pytest | tooling | Proposed |
-| [0024](0024-go-tooling-standard-library-first-slog-go-vet-and-race-tests.md) | Go tooling: standard library first, slog, go vet and race tests | tooling | Proposed |
+| [0023](0023-python-tooling-uv-workspace-ruff-mypy-strict-pytest.md) | Python tooling: uv workspace, Ruff, mypy strict, pytest | tooling | Accepted |
+| [0024](0024-go-tooling-standard-library-first-slog-go-vet-and-race-tests.md) | Go tooling: standard library first, slog, go vet and race tests | tooling | Accepted |
 | [0025](0025-diagrams-as-code-mermaid-rendered-to-svg-and-png.md) | Diagrams as code: Mermaid rendered to SVG and PNG | documentation | Accepted |
 
 Template: [0000-template.md](0000-template.md)

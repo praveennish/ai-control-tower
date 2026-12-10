@@ -1,0 +1,51 @@
+flowchart TB
+  subgraph L1[" "]
+    direction LR
+    t1["LAYER 1<br/>AI AGENTS"]
+    agents["Bank apps and agents<br/>(LangGraph, CrewAI, SDKs)"]
+  end
+
+  subgraph L2[" "]
+    direction LR
+    t2["LAYER 2<br/>CONTROL TOWER"]
+    ui["Control Tower UI"]
+    cp["Control Tower service<br/>catalog, lifecycle, spend,<br/>audit, SLOs, evidence"]
+    graf["Grafana<br/>dashboards, alerts"]
+    g1["GAP: human<br/>approval queue"]
+    g2["GAP: shadow-agent<br/>discovery"]
+  end
+
+  subgraph L3[" "]
+    direction LR
+    t3["LAYER 3<br/>CONTROL PLANE"]
+    gw["AI Gateway (LLM)<br/>auth, routing, caps"]
+    mcp["MCP Gateway (M2)<br/>tool allow-list, audit"]
+    g3["GAP: agent<br/>identity"]
+    g4["GAP: kill<br/>switch"]
+  end
+
+  subgraph L4[" "]
+    direction LR
+    t4["LAYER 4<br/>ENTERPRISE SYSTEMS"]
+    llm["LLM providers<br/>(mock, Anthropic)"]
+    tools["MCP servers and<br/>bank APIs"]
+  end
+
+  L1 ~~~ L2
+  L2 ~~~ L3
+  L3 ~~~ L4
+  agents -->|"every AI call"| gw
+  agents -->|"tool calls"| mcp
+  cp -->|"signed bundle"| gw
+  gw -->|"governed"| llm
+  mcp -->|"governed"| tools
+  gw -.->|"telemetry"| graf
+
+  classDef have fill:#eafaf0,stroke:#16a34a,stroke-width:2px
+  classDef gap fill:#fdecec,stroke:#dc2626,stroke-width:2px,stroke-dasharray: 6 4
+  classDef ext fill:#fff4e5,stroke:#d97706,stroke-width:2px
+  classDef title fill:#1e293b,stroke:#1e293b,color:#ffffff,font-weight:bold
+  class ui,cp,graf,gw,mcp have
+  class g1,g2,g3,g4 gap
+  class agents,llm,tools ext
+  class t1,t2,t3,t4 title

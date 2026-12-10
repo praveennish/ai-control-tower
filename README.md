@@ -12,7 +12,7 @@ regulated UAE bank. This is a working interview demo.
 | 1 | Requirements (FR/NFR) | **Frozen v1.0** (Milestone 1) |
 | 2 | APIs | **Frozen v1.0** (Milestone 1) |
 | 3 | HLD per use case | **Frozen v1.0** (Milestone 1) |
-| 4 | Scaffold + ADRs | In review |
+| 4 | Scaffold + ADRs | **Done** (25 ADRs accepted) |
 | 5 | Build, milestone by milestone | Not started |
 
 ## Repository layout
@@ -51,3 +51,4 @@ Diagrams: Mermaid sources in `docs/diagrams/src`, PNGs in `docs/diagrams/png`, r
 - [Learning path and reading list](docs/learning/reading-list.md)
 - [Architecture Decision Records](docs/adr/README.md)
 - [Scaffold and ADRs discussion](docs/discussions/004-scaffold-and-adrs.md)
+- [IBM control tower alignment (CN-001, open)](docs/discussions/005-ibm-control-tower-alignment.md)

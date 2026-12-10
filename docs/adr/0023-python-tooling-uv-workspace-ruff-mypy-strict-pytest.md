@@ -2,7 +2,7 @@
 
 | Status | Date | Area | Source |
 |---|---|---|---|
-| **Proposed** | 2026-12-09 | tooling | Scaffold review |
+| **Accepted** | 2026-12-10 | tooling | Scaffold review |
 
 ## Context
 
