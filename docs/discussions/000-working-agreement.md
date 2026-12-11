@@ -37,6 +37,9 @@ ResilientGate prototype (Go LLM proxy with JSON self-healing and caching), but i
    - links to further reading for advanced knowledge
 7. **Development log.** [`docs/development-log.md`](../development-log.md) is updated with every
    step, so the owner can follow the development from start to finish.
+8. **Decision log** (added 2026-12-11 at the owner's request). Every decision, with its options and
+   trade-offs, lives in a discussion decisions table, an ADR or a change note, and is listed in
+   [`docs/decision-log.md`](../decision-log.md). A decision isn't final until it is indexed there.
 
 ## Technology direction (agreed)
 

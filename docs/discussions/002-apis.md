@@ -95,7 +95,7 @@ Anthropic-specific features (prompt caching hints, extended thinking) through tr
 | `teams` | name, cost centre |
 | `providers` | type (`mock`/`anthropic`), **region**, **resident (bool)**, base URL, secret reference (SSM path, never the secret) |
 | `models` | provider, provider model id, **max data classification**, price per million tokens in/out, lifecycle state |
-| `routes` | **alias** → ordered targets, **version**, state (versioned so we can roll back) |
+| `routes` | **alias** → ordered targets, **version**, state (versioned so we can roll back). Each target carries capability flags `supports_sampling` and `supports_forced_tool_choice` (CN-002, ADR-0027). |
 | `consumers` | app name, owning team, risk tier, entitled aliases, quotas, lifecycle state |
 | `agents`, `mcp-servers` | registered in Milestone 1 (owner, tier, region, state); enforced from Milestone 2 |
 
@@ -197,3 +197,4 @@ fake inside the gateway?
 | Q6 | UI access | API only | **Agreed** |
 | Q7 | Contract style | Contract-first public, code-first internal | **Agreed** |
 | CN-001 | Kill switch: `403 asset_suspended` + Suspension API, delivered through the bundle | As tabled in 005 | **Agreed** (2026-12-11) |
+| CN-002 | Parameters the route's model can't honour (`temperature`, `top_p`, forced `tool_choice`) → `400 invalid_request`; route capability flags in the catalog and bundle | As tabled in [007](007-mock-provider.md), ADR-0027 | **Agreed** (2026-12-11) |

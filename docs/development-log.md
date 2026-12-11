@@ -48,6 +48,7 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | Website brief | A product brief for the website builder, covering every milestone and backlog item with honest status | The website stays accurate about what's built and what's planned | [brief](website/product-brief.md) |
 | **Phase 5, step 1: consumer API contract** | OpenAPI 3.1 contract for `/v1/chat/completions` (including tool calling) and `/v1/models`. Unknown fields are rejected with `400`. 8 error codes with examples. Lint runs in CI. | Contract-first: the gateway will be built and tested against it | [006](discussions/006-consumer-contract.md), [contract](../api/openapi/consumer-v1.yaml) |
 | **Phase 5, step 2: mock provider** | A service that answers like the Anthropic Messages API, with text and tool-use replies, real error shapes, and faults on demand (latency, 500/529, rate limits, `[mock:...]` directives). 73 tests, including tests with the official Anthropic SDK. Found 2 API rules that clash with the contract (F1, F2). | The gateway can be built and failure demos rehearsed at zero model cost | [007](discussions/007-mock-provider.md), [service](../services/mock-provider/README.md) |
+| **CN-002** approved | F1 and F2 accepted: if a route's model can't honour `temperature`, `top_p` or a forced `tool_choice`, the gateway returns `400 invalid_request` and never silently drops the parameter. Routes gain capability flags. Applied to 002, UC-1, the contract and the check-order diagram. A **decision log** now indexes every decision. | Clients are never misled about what a parameter did; the gateway design is settled before step 3 | [007 §3](discussions/007-mock-provider.md), [ADR-0027](adr/0027-reject-parameters-a-routes-model-cannot-honour.md), [decision log](decision-log.md) |
 
 ---
 
@@ -57,7 +58,7 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 |---|---|---|
 | 1 | Consumer OpenAPI contract | **Done** (2026-12-11) |
 | 2 | Mock provider (Anthropic Messages subset, configurable faults) | **Done** (2026-12-11) |
-| 3 | Gateway core: auth, routing, Anthropic adapter, error mapping | Next (waiting on F1/F2 decision) |
+| 3 | Gateway core: auth, routing, Anthropic adapter, error mapping | Next |
 | 4 | Control Tower: catalog, consumer keys, signed bundle, suspensions | Planned |
 | 5 | Spend cap (reservation and settlement) | Planned |
 | 6 | Telemetry: OTel traces, metrics, logs, Grafana dashboards | Planned |

@@ -28,7 +28,7 @@ cheaply until the gateway handlers exist.
 |---|---|---|
 | C1 | **Unknown fields → `400 invalid_request`** (`additionalProperties: false`) | You approved this. A client never believes a parameter took effect when it didn't. |
 | C2 | New error `400 invalid_request` added to the code list | It was needed for C1, and for malformed JSON or broken constraints |
-| C3 | `temperature` accepts **0 to 1**, not OpenAI's 0 to 2 | It maps one-to-one onto Anthropic. Values above 1 are rejected rather than silently rescaled. |
+| C3 | `temperature` accepts **0 to 1**, not OpenAI's 0 to 2 | It maps one-to-one onto Anthropic. Values above 1 are rejected rather than silently rescaled. *Amended by CN-002 (2026-12-11): the route must also support sampling, otherwise 400; see ADR-0027.* |
 | C4 | `n` is accepted only as `1`, and `stream` only as `false` | Some SDKs (for example LangChain) send these explicitly, so rejecting them would break clients for no gain. Streaming is backlog item B11. |
 | C5 | Messages are **text only**, with roles `system`, `user`, `assistant` and `tool`; **tool calling is in scope** | As frozen in 002 and UC-1: agents depend on tools. Multimodal content and the `developer` role come later. |
 | C6 | `max_tokens` is optional, from 1 to 8192, and capped by the route | The spend cap reserves cost against it (ADR-0018). If absent, the route's default applies. |

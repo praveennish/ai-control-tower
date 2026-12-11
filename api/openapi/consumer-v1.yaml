@@ -44,8 +44,9 @@ paths:
       description: |
         Check order inside the gateway (UC-1, UC-6), each with its error code:
         policy bundle fresh (503) → API key (401) → suspensions (403) → body valid against this
-        contract (400) → alias exists, approved and entitled (404) → `max_tokens` within the route
-        maximum (400) → spend-cap reservation (429) → provider call (502/504) → cost settlement → 200.
+        contract (400) → alias exists, approved and entitled (404) → request within the route's limits:
+        `max_tokens` maximum and model capabilities such as sampling and forced `tool_choice` (400,
+        ADR-0027) → spend-cap reservation (429) → provider call (502/504) → cost settlement → 200.
         The body is validated only after authentication, so unauthenticated callers cannot probe the
         schema. No network call is made to the Control Tower on this path.
       parameters:
@@ -70,7 +71,6 @@ paths:
                     - role: user
                       content: Summarise the key points of our card dispute process in three bullets.
                   max_tokens: 300
-                  temperature: 0.2
               tools:
                 summary: Agent request offering one tool
                 value:
@@ -312,10 +312,15 @@ components:
           description: |
             Sampling temperature, **0 to 1**. Narrower than OpenAI's 0 to 2 so it maps one-to-one onto
             every provider behind the gateway; values above 1 are rejected rather than silently rescaled.
+            Rejected with `400 invalid_request` (`param: temperature`) when the alias's route doesn't
+            support sampling, which is the case for current Anthropic models (ADR-0027). Never silently dropped.
         top_p:
           type: number
           exclusiveMinimum: 0
           maximum: 1
+          description: |
+            Nucleus sampling. Same rule as `temperature`: `400 invalid_request` (`param: top_p`) when the
+            alias's route doesn't support sampling (ADR-0027).
         stop:
           description: Up to 4 stop sequences.
           oneOf:
@@ -349,7 +354,9 @@ components:
         tool_choice:
           description: |
             `none`, `auto` (default when tools are given), `required` (the model must call some tool), or a
-            named function. Only valid together with `tools`.
+            named function. Only valid together with `tools`. `required` and a named function are rejected
+            with `400 invalid_request` (`param: tool_choice`) when the alias's route can't force a tool call;
+            they are never downgraded to `auto` (ADR-0027).
           oneOf:
             - type: string
               enum: [none, auto, required]
@@ -618,7 +625,7 @@ components:
 
   responses:
     InvalidRequest:
-      description: The body is not valid JSON, has an unknown field, or breaks a constraint in this contract.
+      description: The body is not valid JSON, has an unknown field, breaks a constraint in this contract, or uses a parameter the alias's route can't honour (`max_tokens` above the route maximum, sampling, forced `tool_choice`; ADR-0027).
       headers:
         X-Request-Id:
           $ref: '#/components/headers/X-Request-Id'

@@ -33,5 +33,6 @@ Editorial changes (terminology, file names) are allowed when they carry a dated 
 | [0024](0024-go-tooling-standard-library-first-slog-go-vet-and-race-tests.md) | Go tooling: standard library first, slog, go vet and race tests | tooling | Accepted |
 | [0025](0025-diagrams-as-code-mermaid-rendered-to-svg-and-png.md) | Diagrams as code: Mermaid rendered to SVG and PNG | documentation | Accepted |
 | [0026](0026-adopt-ibm-four-layer-terminology.md) | Adopt IBM four-layer terminology (Control Tower vs runtime control plane) | architecture | Accepted |
+| [0027](0027-reject-parameters-a-routes-model-cannot-honour.md) | Reject parameters a route's model cannot honour (per-route capability flags) | gateway, contract | Accepted |
 
 Template: [0000-template.md](0000-template.md)

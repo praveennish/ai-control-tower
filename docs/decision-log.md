@@ -1,0 +1,33 @@
+# Decision log
+
+One page that lists **every decision** made on AI Control Tower and says where its full record lives.
+The full record, with the options, the trade-offs and who decided, stays in the linked file. This page
+is only the index, so nothing is written twice.
+
+## Where decisions are recorded
+
+| Kind of decision | Where the full record lives | Trade-offs recorded as |
+|---|---|---|
+| Owner decisions at a phase gate (scope, APIs, HLD) | The discussion file for that phase (`discussions/NNN-*.md`), in its **Decisions** table | Options and a recommendation, then the owner's answer with a date |
+| Architecture decisions | An **ADR** in [`adr/`](adr/README.md) | Context, decision, consequences, **alternatives considered** |
+| Changes to something already frozen | A **change note** (`CN-NNN`) inside the discussion that raised it. It lists every frozen document it touched. Changed lines in those documents cite the CN. | Options table plus a "what changed" table |
+| Detail decisions made while building | The build-step discussion (`006`, `007`, ...) | A table with **why** for each decision |
+| What happened, day by day | [Development log](development-log.md) | A short summary that links here |
+
+Rule: a decision isn't final until it is in one of these places **and** in this index.
+
+## Index
+
+| ID | Decision | Date | Status | Full record |
+|---|---|---|---|---|
+| R1-1 … R1-14 | Requirements round 1: cloud demo, mock + Anthropic providers, banking context essential, Must items only, AWS + Terraform, USD 5/day cap and ask before spend, 5 milestones, 3 demo stories, fail closed | 2026-12-09 | Agreed | [001](discussions/001-requirements.md) |
+| **D-001** | Control Tower down: serve on the last signed bundle for up to 5 min, then **fail closed** (`503` + `Retry-After`) | 2026-12-09 | Agreed | [001](discussions/001-requirements.md), [ADR-0007](adr/0007-bounded-staleness-then-fail-closed-d-001.md) |
+| Q1–Q7 | APIs: OpenAI-compatible only; typed catalog; pull bundle every 15 s; service token (mTLS later); separate mock provider; UI uses API only; contract-first public API | 2026-12-09 | Agreed | [002](discussions/002-apis.md) |
+| H1–H9 | HLD: FastAPI + HTMX UI; Caddy + sslip.io TLS; self-hosted Grafana stack; GHCR images; one 8 GB instance; S3 Terraform state; spend reservation (Asia/Dubai day); SSM access; stdout JSON logs to Loki | 2026-12-09/10 | Agreed | [003](discussions/003-hld.md) |
+| ADR-0001 … 0026 | Architecture and tooling decisions, each with alternatives | 2026-12-09 to 11 | Accepted | [ADR index](adr/README.md), [004](discussions/004-scaffold-and-adrs.md) |
+| 005-Q1 / **CN-001** | Agent catalog fields + **kill switch** (A5) in M1; agent identity (B13) and human approval (B14) in M2; 4 backlog items | 2026-12-11 | Agreed, applied | [005](discussions/005-ibm-control-tower-alignment.md) |
+| 005-Q2 | Rename "control plane" → **Control Tower** in code and docs | 2026-12-11 | Agreed, applied | [005](discussions/005-ibm-control-tower-alignment.md), [ADR-0026](adr/0026-adopt-ibm-four-layer-terminology.md) |
+| H10–H12 | Kill switch: agent suspension in M2; add `global`; suspended route returns 403 (fallback in M3) | 2026-12-11 | Agreed | [UC-6](hld/uc-06-kill-switch.md) |
+| C1–C10 | Consumer contract details: unknown fields → 400; temperature 0–1; `n`=1 and `stream`=false only; tools in scope; alias in responses; validate after auth; one 404 for all alias failures | 2026-12-11 | Done (C3 amended by CN-002) | [006](discussions/006-consumer-contract.md) |
+| M1–M9 | Mock provider details: current API version; deterministic replies; env + in-message fault directives; no streaming; SDK as dev dependency only | 2026-12-11 | Done | [007](discussions/007-mock-provider.md) |
+| **CN-002** (F1, F2) | Parameters the route's model can't honour (`temperature`, `top_p`, forced `tool_choice`) → `400 invalid_request`, never silently dropped; per-route capability flags | 2026-12-11 | Agreed, applied | [007 §3](discussions/007-mock-provider.md), [ADR-0027](adr/0027-reject-parameters-a-routes-model-cannot-honour.md) |

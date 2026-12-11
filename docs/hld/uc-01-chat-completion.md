@@ -32,9 +32,10 @@ provider the route and profile select. **Actors:** Bank app or agent.
 | `messages[role=system]` | top-level `system` | Yes |
 | `messages[user/assistant]` | `messages` | Yes |
 | `max_tokens` | `max_tokens` (required by Anthropic; gateway default if missing) | Yes |
-| `temperature`, `stop` | same | Yes |
-| `tools`, `tool_choice`, `tool_calls` | `tools` / `tool_use` / `tool_result` blocks | Yes (agents depend on it) |
-| `stream` | SSE | No (B11 backlog). Returns 400 `unsupported_parameter`. |
+| `stop` | `stop_sequences` | Yes |
+| `temperature`, `top_p` | same, **only if the route supports sampling**; otherwise 400 `invalid_request` (CN-002, ADR-0027). Current Anthropic models don't. | Yes |
+| `tools`, `tool_choice`, `tool_calls` | `tools` / `tool_use` / `tool_result` blocks. `tool_choice` `required` or named → `any` / `tool`, **only if the route supports forced tool choice**; otherwise 400 `invalid_request` (CN-002) | Yes (agents depend on it) |
+| `stream` | SSE | No (B11 backlog). `stream: true` returns 400 `invalid_request` (contract C4; corrected by CN-002). |
 | `usage` | `usage.input_tokens/output_tokens` → `prompt_tokens/completion_tokens` | Yes |
 | `finish_reason` | `stop_reason` mapped (`end_turn`→`stop`, `max_tokens`→`length`, `tool_use`→`tool_calls`) | Yes |
 
@@ -47,6 +48,7 @@ provider the route and profile select. **Actors:** Bank app or agent.
 | Unknown or revoked key | 401 `invalid_api_key` | Fail closed |
 | Global stop, or consumer, alias or route suspended (kill switch, [UC-6](uc-06-kill-switch.md)) | 403 `asset_suspended` | Fail closed |
 | Alias unknown, not entitled, or asset not approved | 404 `model_not_found` | Fail closed |
+| `max_tokens` above the route maximum, or a parameter the route's model can't honour (CN-002) | 400 `invalid_request` with `param` | Fail closed |
 | Spend cap | 429 `spend_cap_exceeded` + `Retry-After` | Fail closed |
 | Provider 5xx / timeout | 502 `upstream_error` / 504 `upstream_timeout` (failover is Milestone 3) | — |
 | Telemetry or usage flush fails | Request unaffected; dropped counter incremented | Fail open |

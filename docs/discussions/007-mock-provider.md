@@ -42,7 +42,7 @@ so the gateway's real Anthropic adapter can be built and tested at zero model co
 | M8 | The `anthropic` SDK is a **dev dependency only** | It gives SDK-level fidelity in tests. The runtime image stays small (`uv sync --no-dev`). |
 | M9 | Compose runs the mock with 300 ms ± 200 ms latency | Dashboards and timeouts look realistic in dev |
 
-## 3. Findings that affect the gateway (decision needed before step 3)
+## 3. Findings that affect the gateway — CN-002 (**Agreed** 2026-12-11)
 
 While checking the current Anthropic API, I found two rules that clash with the frozen consumer
 contract (006). The mock already enforces both, so the gateway can't miss them.
@@ -68,6 +68,26 @@ the two larger current models (Haiku 5.5 still accepts them).
 
 Both recommendations need one small addition: a **per-route capability flag** in the catalog
 (`supports_sampling`, `supports_forced_tool_choice`). It costs little and fits the catalog in step 4.
+
+### Decision record (CN-002)
+
+| # | Question | Recommendation | Decision |
+|---|---|---|---|
+| F1 | `temperature` / `top_p` when the route's model can't honour them | Option A: keep in contract, `400 invalid_request` per route | **Agreed** 2026-12-11 (owner: "I accept both recommendations") |
+| F2 | Forced `tool_choice` when the route's model can't honour it | Option A: `400 invalid_request`, never downgrade to `auto` | **Agreed** 2026-12-11 |
+
+Recorded as [ADR-0027](../adr/0027-reject-parameters-a-routes-model-cannot-honour.md). CN-002 was applied to
+these frozen documents (no other change):
+
+| Document | Change |
+|---|---|
+| [002 APIs](002-apis.md) | `routes` gain `supports_sampling` and `supports_forced_tool_choice`; decision row CN-002 |
+| [UC-1](../hld/uc-01-chat-completion.md) | Translation rows for sampling and forced `tool_choice`; failure row for route limits; `stream: true` corrected from `unsupported_parameter` to `invalid_request` (C4) |
+| [Consumer contract](../../api/openapi/consumer-v1.yaml) | Field descriptions, check-order step 6, `InvalidRequest` description; `temperature` removed from the minimal example, because it would now fail on the default route |
+| [006](006-consumer-contract.md) | C3 marked as amended |
+| [Check-order diagram](../diagrams/svg/dev-consumer-check-order.svg) | Step 6 reads "within route limits: max_tokens, sampling, forced tool_choice" |
+
+The check order and the error codes are unchanged. Step 6 now covers capabilities as well as `max_tokens`.
 
 ## 4. Errors found and fixed while building
 
