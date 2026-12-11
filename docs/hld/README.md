@@ -1,6 +1,6 @@
 # High-Level Design — Milestone 1
 
-- **Status:** **FROZEN v1.0** (2026-12-09). UC-6 added 2026-12-11 as **proposed** (CN-001).
+- **Status:** **FROZEN v1.0** (2026-12-09). UC-6 added and **frozen** 2026-12-11 (CN-001, H10–H12).
 - **Discussion:** [003-hld](../discussions/003-hld.md)
 - **Inputs:** [Requirements v1.0](../requirements/requirements.md), [APIs v1.0](../discussions/002-apis.md)
 
@@ -49,7 +49,7 @@ the gateway fails closed (D-001).
 | UC-3 | Policy bundle sync and fail-closed | D-001: governed or not served | [uc-03](uc-03-policy-bundle-sync.md) |
 | UC-4 | Daily spend cap | L4: hard cost control | [uc-04](uc-04-spend-cap.md) |
 | UC-5 | End-to-end telemetry | E1–E3: one trace from client to provider, correlated logs and metrics | [uc-05](uc-05-telemetry.md) |
-| UC-6 | Kill switch: suspend and resume (**proposed**, CN-001) | A5: stop a consumer, alias or route within 15 s, audited | [uc-06](uc-06-kill-switch.md) |
+| UC-6 | Kill switch: suspend and resume (CN-001) | A5: stop a consumer, alias, route or all traffic within 15 s, audited | [uc-06](uc-06-kill-switch.md) |
 
 ## 4. Cross-cutting design rules
 

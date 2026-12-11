@@ -69,7 +69,7 @@ everything.
 | B6 | Logical model aliases (e.g. `bank-chat-standard`) mapped to physical models through **versioned routes** |
 | A1 | Service catalog: providers and endpoints, models, agents, MCP servers and tools, consumer apps. Each entry has owner, team, risk tier, **maximum data classification**, hosting region and lifecycle state. **Agent** entries also record purpose, models used, allowed tools, datasets touched and MCP server connections (CN-001). |
 | A2 | The gateway routes only to catalogued assets that have an owner and are in an approved state |
-| A5 | **Kill switch** (CN-001): suspend an agent, consumer, model or route from the Control Tower. The gateway enforces it within one bundle interval (≤ 15 s) with `403 asset_suspended`; every suspend and resume is audited. |
+| A5 | **Kill switch** (CN-001): suspend a consumer, alias, route, or **all AI traffic** (`global`) from the Control Tower; agent suspension follows in M2 with B13 (UC-6, H10–H12). The gateway enforces it within one bundle interval (≤ 15 s) with `403 asset_suspended`; every suspend and resume is audited. |
 | C8 | Provider secrets are held in a secrets store (AWS SSM Parameter Store SecureString) and never appear in config, logs or the UI |
 | E1 | OpenTelemetry tracing with **GenAI semantic conventions**, consumer → gateway → provider |
 | E2 | Metrics by consumer, model and provider: requests, errors, latency, tokens |

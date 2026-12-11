@@ -18,7 +18,7 @@ provider the route and profile select. **Actors:** Bank app or agent.
 |---|---|---|
 | 1 | Client → Edge | `POST /v1/chat/completions`, `Authorization: Bearer <key>`, `model: bank-chat-standard`, W3C `traceparent` |
 | 2 | Edge → Gateway | TLS terminated. Request forwarded on the internal network. |
-| 3 | Gateway (in memory) | (a) bundle fresh? (b) SHA-256 of key maps to consumer (b2) consumer, alias and route not suspended (A5, CN-001) (c) consumer and target assets approved and owned (d) alias entitled, resolved to route vN (e) spend-cap reservation. **No network call.** Target < 1 ms. |
+| 3 | Gateway (in memory) | (a) bundle fresh? (b) SHA-256 of key maps to consumer (b2) no global stop, and consumer, alias and route not suspended (A5, UC-6) (c) consumer and target assets approved and owned (d) alias entitled, resolved to route vN (e) spend-cap reservation. **No network call.** Target < 1 ms. |
 | 4 | Gateway → Provider | OpenAI request translated to Anthropic Messages. Sent to mock (`dev`) or Anthropic (`test`/`demo`). Provider key held in memory from SSM. |
 | 5 | Provider → Gateway | Messages response including token usage |
 | 6–7 | Gateway → Client | Translated to OpenAI format. Headers: `X-Request-Id`, `X-ACT-Route: bank-chat-standard=claude-x@v3`, `X-ACT-Profile`, `X-ACT-Policy-Version`. |
@@ -44,7 +44,7 @@ provider the route and profile select. **Actors:** Bank app or agent.
 |---|---|---|
 | Bundle older than 5 min | 503 `governance_unavailable` + `Retry-After` | Fail closed |
 | Unknown or revoked key | 401 `invalid_api_key` | Fail closed |
-| Consumer, alias or route suspended (kill switch, [UC-6](uc-06-kill-switch.md)) | 403 `asset_suspended` | Fail closed |
+| Global stop, or consumer, alias or route suspended (kill switch, [UC-6](uc-06-kill-switch.md)) | 403 `asset_suspended` | Fail closed |
 | Alias unknown, not entitled, or asset not approved | 404 `model_not_found` | Fail closed |
 | Spend cap | 429 `spend_cap_exceeded` + `Retry-After` | Fail closed |
 | Provider 5xx / timeout | 502 `upstream_error` / 504 `upstream_timeout` (failover is Milestone 3) | — |

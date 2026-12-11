@@ -101,6 +101,8 @@ I placed each one at the cheapest milestone where it fits.
 | F9 | **Excessive-permission report**: entitlements (models, tools) unused for N days, with a recommendation to revoke | S | M4 | It sits with the control register (F2) |
 | E8 | **Human-intervention rate** per agent: approvals, denials, overrides | S | M5 | It sits with the FinOps and scorecard views |
 
+> **Refined at the UC-6 freeze (H10–H12, 2026-12-11):** Milestone 1 suspends consumer, alias, route and `global` (all traffic); agent suspension arrives with B13 in Milestone 2; a suspended route returns `403` until failover (B7, M3).
+
 API impact (it changes the frozen `002-apis.md`):
 
 - New error code `403 asset_suspended`.

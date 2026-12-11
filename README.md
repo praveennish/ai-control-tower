@@ -11,7 +11,7 @@ regulated UAE bank. This is a working interview demo.
 |---|---|---|
 | 1 | Requirements (FR/NFR) | **Frozen v1.1** (Milestone 1, CN-001 applied) |
 | 2 | APIs | **Frozen v1.1** (Milestone 1, kill switch added) |
-| 3 | HLD per use case | **Frozen v1.0** (Milestone 1); UC-6 kill switch **proposed** |
+| 3 | HLD per use case | **Frozen v1.0** (Milestone 1, UC-0 to UC-6) |
 | 4 | Scaffold + ADRs | **Done** (26 ADRs accepted) |
 | 5 | Build, milestone by milestone | Not started |
 

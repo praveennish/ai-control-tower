@@ -165,7 +165,7 @@ fake inside the gateway?
 
 ## 10. Suspension API (kill switch, A5) — added by CN-001
 
-- `POST /api/v1/suspensions` with `{asset_kind: consumer|agent|alias|route, asset_id, reason}` → `201` with the
+- `POST /api/v1/suspensions` with `{asset_kind: consumer|alias|route|global, asset_id, reason}` (`agent` from Milestone 2 with B13; `asset_id` is omitted for `global`) → `201` with the
   suspension record. `DELETE /api/v1/suspensions/{id}` resumes the asset. `GET /api/v1/suspensions` lists the active ones.
 - **When:** an operator presses *Suspend* in the UI, or a needs-approval runbook does it after approval (D5, E7).
 - **Why:** the IBM reference names pause/stop as a core human-oversight capability; a bank needs to stop
