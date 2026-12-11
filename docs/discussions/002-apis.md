@@ -1,8 +1,8 @@
 # 002 — APIs for Milestone 1
 
 - **Date:** 2026-12-09
-- **Status:** **FROZEN v1.0** (2026-12-09, Praveen: "Agree all")
-- **Scope:** only the APIs needed by Milestone 1 requirements: L1, L4, B1, B2, B3, B6, A1, A2, C8, E1–E3, M1, M3, N5
+- **Status:** **FROZEN v1.1** (v1.0 2026-12-09, Praveen: "Agree all"; v1.1 2026-12-11, CN-001 kill switch approved)
+- **Scope:** only the APIs needed by Milestone 1 requirements: L1, L4, B1, B2, B3, B6, A1, A2, A5, C8, E1–E3, M1, M3, N5
 
 For every API this document answers four questions: **when** it is called, **why** it exists, **where**
 it is used (who calls it), and **who maintains it**.
@@ -13,13 +13,14 @@ it is used (who calls it), and **who maintains it**.
 |---|---|---|---|---|
 | 1 | `POST /v1/chat/completions` | Gateway (Go) | Bank apps and agents | **External contract** (consumers) |
 | 2 | `GET /v1/models` | Gateway (Go) | Bank apps, SDKs | External contract |
-| 3 | `GET /healthz` `/readyz` `/metrics` | Gateway and control plane | Docker/ELB health checks, Prometheus | Operations (internal) |
-| 4 | Catalog API `/api/v1/{providers,models,routes,consumers,teams,agents,mcp-servers}` | Control plane (Python) | UI, seed scripts, CI | Platform admin (internal) |
-| 5 | Consumer key API `/api/v1/consumers/{id}/keys` | Control plane | UI, onboarding | Platform admin (internal) |
-| 6 | **Policy bundle API** `GET /api/v1/gateway/bundle` | Control plane | Gateway | **Service-to-service** (D-001) |
-| 7 | **Usage events API** `POST /api/v1/gateway/usage-events` | Control plane | Gateway | Service-to-service (spend cap L4) |
-| 8 | System API `GET /api/v1/system` | Control plane | UI | Internal |
+| 3 | `GET /healthz` `/readyz` `/metrics` | Gateway and Control Tower | Docker/ELB health checks, Prometheus | Operations (internal) |
+| 4 | Catalog API `/api/v1/{providers,models,routes,consumers,teams,agents,mcp-servers}` | Control Tower (Python) | UI, seed scripts, CI | Platform admin (internal) |
+| 5 | Consumer key API `/api/v1/consumers/{id}/keys` | Control Tower | UI, onboarding | Platform admin (internal) |
+| 6 | **Policy bundle API** `GET /api/v1/gateway/bundle` | Control Tower | Gateway | **Service-to-service** (D-001) |
+| 7 | **Usage events API** `POST /api/v1/gateway/usage-events` | Control Tower | Gateway | Service-to-service (spend cap L4) |
+| 8 | System API `GET /api/v1/system` | Control Tower | UI | Internal |
 | 9 | Mock provider (Anthropic Messages API subset) | Mock provider | Gateway (dev and demo profiles) | Test double |
+| 10 | **Suspension API** `/api/v1/suspensions` (kill switch, A5, CN-001) | Control Tower | UI, runbooks | Platform admin (internal) |
 
 Interfaces we **consume but do not design**: Anthropic Messages API (outbound), OTLP (traces to the
 OpenTelemetry Collector), Prometheus scrape format, AWS SSM Parameter Store.
@@ -52,6 +53,7 @@ OpenTelemetry Collector), Prometheus scrape format, AWS SSM Parameter Store.
 | HTTP | `code` | When |
 |---|---|---|
 | 401 | `invalid_api_key` | Unknown or revoked consumer key |
+| 403 | `asset_suspended` | The consumer, agent, alias or route is suspended by the kill switch (A5). The body names the suspended asset kind, never the reason. |
 | 404 | `model_not_found` | Alias does not exist or the consumer is not entitled to it (deliberately indistinguishable) |
 | 429 | `spend_cap_exceeded` | Daily provider spend cap reached (L4), with `Retry-After` until the reset |
 | 503 | `governance_unavailable` | Policy bundle older than the maximum staleness (D-001), with `Retry-After` |
@@ -77,7 +79,7 @@ Anthropic-specific features (prompt caching hints, extended thinking) through tr
 - `GET /metrics`: Prometheus scrape (E2).
 - **Where:** internal network only; never exposed through the public endpoint.
 
-## 4. Catalog API (control plane)
+## 4. Catalog API (Control Tower)
 
 - **Why:** the single source of truth for *what AI assets exist, who owns them, where they run, and
   what data they may receive* (A1). The gateway routes only to approved, owned assets (A2).
@@ -115,13 +117,13 @@ timestamps.
 - `GET /api/v1/gateway/bundle` with `If-None-Match: <version>` → `200` with a new bundle, or `304`
   unchanged.
 - **Contents:** catalog snapshot (approved assets only), routes, consumer key hashes and entitlements,
-  quotas, spend-cap state, profile, `issued_at`, `version`, **Ed25519 signature**.
+  quotas, spend-cap state, **active suspensions** (A5), profile, `issued_at`, `version`, **Ed25519 signature**.
 - **When:** the gateway polls every 15 s (configurable), and also at start-up. The gateway refuses
   traffic until it has its first valid bundle.
 - **Why pull, not push:** simpler, works through firewalls, scales to N gateways, and the gateway owns
-  its own freshness clock, which is exactly what D-001 needs. Push would need the control plane to
+  its own freshness clock, which is exactly what D-001 needs. Push would need the Control Tower to
   track every gateway.
-- **Why signed:** the gateway can prove the policy came from the control plane and was not tampered
+- **Why signed:** the gateway can prove the policy came from the Control Tower and was not tampered
   with on disk or in transit. This is also an audit talking point.
 - **Staleness:** `now − issued_at > POLICY_MAX_STALENESS` → fail closed (503 + `Retry-After`) and
   `/readyz` returns not ready.
@@ -136,7 +138,7 @@ timestamps.
 - `POST /api/v1/gateway/usage-events` with a batch of `{request_id, consumer, alias, model, provider,
   tokens_in, tokens_out, cost_usd, status, latency_ms, trace_id, ts}`.
 - **When:** the gateway flushes every few seconds and on shutdown.
-- **Why:** the **daily spend cap (L4) must be global** across gateway instances. The control plane
+- **Why:** the **daily spend cap (L4) must be global** across gateway instances. The Control Tower
   aggregates spend and returns the cap state in the next bundle. Each gateway also keeps a local
   counter, so a single instance can never overshoot by more than one flush interval. These events are
   also the foundation for FinOps (H1–H3, Milestone 5).
@@ -161,13 +163,25 @@ timestamps.
 **Decision Q5:** mock as a separate service speaking the Anthropic API (recommended), or a built-in
 fake inside the gateway?
 
+## 10. Suspension API (kill switch, A5) — added by CN-001
+
+- `POST /api/v1/suspensions` with `{asset_kind: consumer|agent|alias|route, asset_id, reason}` → `201` with the
+  suspension record. `DELETE /api/v1/suspensions/{id}` resumes the asset. `GET /api/v1/suspensions` lists the active ones.
+- **When:** an operator presses *Suspend* in the UI, or a needs-approval runbook does it after approval (D5, E7).
+- **Why:** the IBM reference names pause/stop as a core human-oversight capability; a bank needs to stop
+  a misbehaving agent or a compromised consumer **now**, without a deploy.
+- **How it takes effect:** the suspension is written, the bundle version is bumped, and every gateway picks it up
+  on its next poll (≤ 15 s). There is no new path from the Control Tower to the gateway, so D-001 is unchanged.
+- **Audit:** every suspend and resume records who, when and why (F1 hash chain from Milestone 2).
+- **Maintained by:** Platform team, code-first FastAPI (ADR-0011).
+
 ## Cross-cutting decisions
 
-- **Q6, UI access:** the UI calls the control-plane API only and never reads the database directly
+- **Q6, UI access:** the UI calls the Control Tower API only and never reads the database directly
   (recommended). The UI is just another client, so every UI action is an audited API call.
 - **Q7, contract style:**
   - consumer API (1–2): **contract-first OpenAPI YAML** in `api/`, because it is a public contract;
-  - control-plane APIs: code-first FastAPI with a committed OpenAPI snapshot and a CI diff check.
+  - Control Tower APIs: code-first FastAPI with a committed OpenAPI snapshot and a CI diff check.
   - Recommended.
 
 ## Decisions
@@ -177,7 +191,8 @@ fake inside the gateway?
 | Q1 | Consumer API style | OpenAI-compatible only | **Agreed** |
 | Q2 | Catalog resources | Typed | **Agreed** |
 | Q3 | Bundle distribution | Pull every 15 s | **Agreed** |
-| Q4 | Gateway-to-control-plane authentication | Service token now, mTLS backlog | **Agreed** |
+| Q4 | Gateway-to-Control-Tower authentication | Service token now, mTLS backlog | **Agreed** |
 | Q5 | Mock provider | Separate service, Anthropic API subset | **Agreed** |
 | Q6 | UI access | API only | **Agreed** |
 | Q7 | Contract style | Contract-first public, code-first internal | **Agreed** |
+| CN-001 | Kill switch: `403 asset_suspended` + Suspension API, delivered through the bundle | As tabled in 005 | **Agreed** (2026-12-11) |

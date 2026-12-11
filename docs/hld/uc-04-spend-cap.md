@@ -1,7 +1,7 @@
 # UC-4 — Daily spend cap (hard)
 
 **Goal:** paid-provider spend can never exceed the daily cap (default USD 5), even with many
-concurrent requests and more than one gateway. **Actors:** Bank app, gateway, control plane.
+concurrent requests and more than one gateway. **Actors:** Bank app, gateway, Control Tower.
 **Requirements:** L4, N17, H1 (foundation).
 
 ![UC-4](../diagrams/svg/hld-uc04-spend-cap.svg)
@@ -16,7 +16,7 @@ concurrent requests and more than one gateway. **Actors:** Bank app, gateway, co
 | 3b | Within the cap → call the provider |
 | 4–5 | Settle the **actual** cost from the provider's usage and release the unused reservation |
 | 6 | Response to the client |
-| 7–8 | Usage events are batched to the control plane every 5 s, which aggregates per provider per Dubai day |
+| 7–8 | Usage events are batched to the Control Tower every 5 s, which aggregates per provider per Dubai day |
 | 9 | The next bundle carries the authoritative `spent_today`. The gateway resets its local delta. |
 
 ## Why reservation

@@ -1,8 +1,10 @@
-# ADR-0003: Go for the data plane, Python for the control plane
+# ADR-0003: Go for the gateway, Python for the Control Tower
 
 | Status | Date | Area | Source |
 |---|---|---|---|
 | **Accepted** | 2026-12-09 | language | [000 working agreement](../discussions/000-working-agreement.md) |
+
+> **Terminology (2026-12-11, [ADR-0026](0026-adopt-ibm-four-layer-terminology.md)):** "control plane" renamed to "Control Tower" for the Python governance service. The decision is unchanged.
 
 ## Context
 
@@ -10,7 +12,7 @@ The gateway sits on every AI call (N1: under 10 ms p95 overhead) and must be sma
 
 ## Decision
 
-The **gateway is written in Go**. The **control plane, UI and mock provider are written in Python** (FastAPI).
+The **gateway is written in Go**. The **Control Tower, UI and mock provider are written in Python** (FastAPI).
 
 ## Consequences
 

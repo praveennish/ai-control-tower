@@ -2,20 +2,21 @@
 
 Format: Michael Nygard's ADR (context, decision, consequences, alternatives).
 ADRs are immutable once **Accepted**. To change a decision, add a new ADR that supersedes the old one.
+Editorial changes (terminology, file names) are allowed when they carry a dated note pointing to the ADR that caused them.
 **Proposed** ADRs await the owner's review.
 
 | ADR | Title | Area | Status |
 |---|---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | process | Accepted |
 | [0002](0002-monorepo-with-a-go-gateway-and-python-services.md) | Monorepo with a Go gateway and Python services | structure | Accepted |
-| [0003](0003-go-for-the-data-plane-python-for-the-control-plane.md) | Go for the data plane, Python for the control plane | language | Accepted |
+| [0003](0003-go-for-the-gateway-python-for-the-control-tower.md) | Go for the gateway, Python for the Control Tower | language | Accepted |
 | [0004](0004-openai-compatible-consumer-api-only.md) | OpenAI-compatible consumer API only | api | Accepted |
 | [0005](0005-typed-catalog-resources.md) | Typed catalog resources | api | Accepted |
 | [0006](0006-pull-based-signed-policy-bundle.md) | Pull-based, signed policy bundle | governance | Accepted |
 | [0007](0007-bounded-staleness-then-fail-closed-d-001.md) | Bounded staleness, then fail closed (D-001) | governance | Accepted |
-| [0008](0008-service-token-for-gateway-to-control-plane-auth-mtls-deferre.md) | Service token for gateway-to-control-plane auth (mTLS deferred) | security | Accepted |
+| [0008](0008-service-token-for-gateway-to-control-tower-auth-mtls-deferred.md) | Service token for gateway-to-Control-Tower auth (mTLS deferred) | security | Accepted |
 | [0009](0009-mock-provider-as-a-separate-service-speaking-the-anthropic-a.md) | Mock provider as a separate service speaking the Anthropic API | testing | Accepted |
-| [0010](0010-ui-uses-the-control-plane-api-only.md) | UI uses the control-plane API only | architecture | Accepted |
+| [0010](0010-ui-uses-the-control-tower-api-only.md) | UI uses the Control Tower API only | architecture | Accepted |
 | [0011](0011-contract-first-public-api-code-first-internal-apis.md) | Contract-first public API, code-first internal APIs | api | Accepted |
 | [0012](0012-ui-with-fastapi-jinja2-and-htmx.md) | UI with FastAPI, Jinja2 and HTMX | ui | Accepted |
 | [0013](0013-caddy-with-an-sslip-io-hostname-for-tls.md) | Caddy with an sslip.io hostname for TLS | infrastructure | Accepted |
@@ -31,5 +32,6 @@ ADRs are immutable once **Accepted**. To change a decision, add a new ADR that s
 | [0023](0023-python-tooling-uv-workspace-ruff-mypy-strict-pytest.md) | Python tooling: uv workspace, Ruff, mypy strict, pytest | tooling | Accepted |
 | [0024](0024-go-tooling-standard-library-first-slog-go-vet-and-race-tests.md) | Go tooling: standard library first, slog, go vet and race tests | tooling | Accepted |
 | [0025](0025-diagrams-as-code-mermaid-rendered-to-svg-and-png.md) | Diagrams as code: Mermaid rendered to SVG and PNG | documentation | Accepted |
+| [0026](0026-adopt-ibm-four-layer-terminology.md) | Adopt IBM four-layer terminology (Control Tower vs runtime control plane) | architecture | Accepted |
 
 Template: [0000-template.md](0000-template.md)

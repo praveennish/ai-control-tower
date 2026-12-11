@@ -1,7 +1,7 @@
 flowchart LR
   client["Bank app<br/>(traceparent)"]
   gw["AI Gateway"]
-  cp["Control<br/>Plane"]
+  ct["Control<br/>Tower"]
   otel["OTel<br/>Collector"]
   tempo[("Tempo<br/>traces")]
   loki[("Loki<br/>logs")]
@@ -11,7 +11,7 @@ flowchart LR
 
   client -->|"(1)"| gw
   gw -->|"(2) spans + logs"| otel
-  cp -->|"(2)"| otel
+  ct -->|"(2)"| otel
   otel -->|"(3)"| tempo
   otel -->|"(3)"| loki
   prom -->|"(4) scrape"| gw

@@ -8,13 +8,13 @@ requires-python = ">=3.12"
 members = ["services/*"]
 
 [tool.uv.sources]
-control-plane = { workspace = true }
+control-tower = { workspace = true }
 ui = { workspace = true }
 mock-provider = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "control-plane",
+    "control-tower",
     "ui",
     "mock-provider",
     "httpx2>=0.1",
@@ -31,7 +31,7 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["act_control_plane", "act_ui", "act_mock_provider"]
+known-first-party = ["act_control_tower", "act_ui", "act_mock_provider"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101"]

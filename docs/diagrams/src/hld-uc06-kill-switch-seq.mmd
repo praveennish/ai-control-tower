@@ -1,0 +1,21 @@
+sequenceDiagram
+  autonumber
+  participant A as Bank app
+  participant G as AI Gateway
+  participant CT as Control Tower
+  actor O as Operator
+
+  A->>G: request (consumer X)
+  G-->>A: 200 (bundle v7)
+  O->>CT: suspend consumer X (reason)
+  Note over CT: store + audit, bundle v8
+  G->>CT: GET bundle (If-None-Match v7)
+  CT-->>G: bundle v8 (X suspended)
+  A->>G: request (consumer X)
+  G-->>A: 403 asset_suspended
+  O->>CT: resume consumer X
+  Note over CT: audit, bundle v9
+  G->>CT: GET bundle (If-None-Match v8)
+  CT-->>G: bundle v9
+  A->>G: request (consumer X)
+  G-->>A: 200

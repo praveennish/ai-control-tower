@@ -1,7 +1,7 @@
 [project]
 name = "ui"
 version = "0.1.0"
-description = "AI Control Tower web UI (FastAPI + Jinja2 + HTMX). Talks to the control-plane API only (ADR-0010)."
+description = "AI Control Tower web UI (FastAPI + Jinja2 + HTMX). Talks to the Control Tower API only (ADR-0010)."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",

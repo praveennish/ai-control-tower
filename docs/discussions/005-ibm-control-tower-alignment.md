@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | **Open**: waiting for a decision on change note CN-001 |
-| Date | 2026-12-10 |
+| Status | **Closed** 2026-12-11: CN-001 and the terminology rename approved ("Both approved") |
+| Date | 2026-12-10 (closed 2026-12-11) |
 | Reference | IBM Think, *What is an AI agent control tower?* (https://www.ibm.com/think/topics/ai-agent-control-tower) |
-| Affects | `001-requirements.md` (frozen v1.0), `002-apis.md` (frozen v1.0), HLD wording |
+| Affects | Requirements v1.0 → **v1.1**, APIs v1.0 → **v1.1**, HLD wording, [ADR-0026](../adr/0026-adopt-ibm-four-layer-terminology.md) |
 
 ## 1. Question
 
@@ -43,12 +43,12 @@ It places them in four layers:
 
 ![Four-layer alignment](../diagrams/svg/align-ibm-four-layers.svg)
 
-Green boxes exist in our design. Red dashed boxes are gaps. Orange boxes are outside our boundary.
+Green boxes exist in our design. Amber dashed boxes are gaps now planned by CN-001, with their requirement ID and milestone. Orange boxes are outside our boundary.
 
 | IBM layer | Our component(s) | Notes |
 |---|---|---|
 | 1. AI agents | Bank consumer apps and agents (synthetic in the demo) | Outside our boundary. We govern them; we don't build them. |
-| 2. Control tower | **Control-plane service** (catalog, lifecycle, spend, audit, SLOs, evidence) + Control Tower UI + Grafana | ⚠ We call this the "control plane", but IBM calls it the **control tower**. See section 6. |
+| 2. Control tower | **Control Tower service** (catalog, lifecycle, spend, audit, SLOs, evidence) + Control Tower UI + Grafana | Renamed from "control plane" to match IBM (section 6, ADR-0026) |
 | 3. Control plane | **AI Gateway** (Go) + **MCP Gateway** (M2) | Enforces the signed policy bundle on every call (ADR-0006/0007) |
 | 4. Enterprise systems and data | LLM providers (mock, Anthropic), MCP servers, bank APIs | Reached only through layer 3 |
 
@@ -105,35 +105,36 @@ API impact (it changes the frozen `002-apis.md`):
 
 - New error code `403 asset_suspended`.
 - New admin endpoints, internal and code-first per ADR-0011:
-  - `POST /admin/v1/suspensions`
-  - `DELETE /admin/v1/suspensions/{id}`
+  - `POST /api/v1/suspensions`
+  - `DELETE /api/v1/suspensions/{id}`
+  - `GET /api/v1/suspensions`
 - The agent credential (M2) reuses the existing key model, with an `agent_id` claim.
 
 Milestone 1 grows from 17 items to 18 (A5), plus one amended item (A1). I estimate
 that adds about half a day.
 
-## 6. Terminology fix
+## 6. Terminology fix (done, ADR-0026)
 
 Our "control plane" is IBM's **control tower**, and IBM's "control plane" is our
 **gateway**. A panel that has read the IBM piece will catch the mismatch.
 
-Proposal: rename it everywhere now, while it is only scaffolding:
+Renamed everywhere on 2026-12-11, while it was only scaffolding:
 
 - docs and diagrams: "Control Plane API" → **"Control Tower service"**
 - `services/control-plane` → `services/control-tower`
 - package `act_control_plane` → `act_control_tower`
 - the compose service name
 
-Then describe the gateway as "the runtime control plane (data plane enforcement
-point)". ADR-0003's title stays as it is, with a note added. The rename is
-mechanical, and CI will confirm it.
+The gateway is now described as "the runtime control plane". Accepted ADRs got a
+dated terminology note; their decisions are unchanged. ADR files whose names
+contained "control-plane" (0003, 0008, 0010) were renamed, with links updated.
 
 ## 7. Decisions needed
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q1 | Approve CN-001 as tabled (A1 amend + A5 in M1; B13, B14 in M2; A6, E7, F9, E8 as S)? | Yes |
-| Q2 | Approve the terminology rename, including the code directory and package? | Yes, it's cheapest now |
+| # | Question | Recommendation | Decision |
+|---|---|---|---|
+| Q1 | Approve CN-001 as tabled (A1 amend + A5 in M1; B13, B14 in M2; A6, E7, F9, E8 as S)? | Yes | **Agreed** 2026-12-11 |
+| Q2 | Approve the terminology rename, including the code directory and package? | Yes, it's cheapest now | **Agreed** 2026-12-11 (and update all docs and diagrams) |
 
 ## 8. Learnings
 

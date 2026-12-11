@@ -2,7 +2,7 @@ flowchart LR
   client["Bank app"]
   gw["AI Gateway<br/>spend ledger"]
   anth["Anthropic API"]
-  cp["Control<br/>Plane API"]
+  ct["Control Tower<br/>service"]
   pg[("PostgreSQL")]
 
   client -->|"(1) request"| gw
@@ -10,9 +10,9 @@ flowchart LR
   gw -->|"(2b) reserve, then call"| anth
   anth -.->|"(3) actual usage"| gw
   gw -.->|"(4) 200, settle cost"| client
-  gw -->|"(5) usage events"| cp
-  cp -->|"(6) daily total"| pg
-  cp -.->|"(7) spent_today in bundle"| gw
+  gw -->|"(5) usage events"| ct
+  ct -->|"(6) daily total"| pg
+  ct -.->|"(7) spent_today in bundle"| gw
 
   classDef ext fill:#fff4e5,stroke:#d97706,stroke-width:2px
   classDef dpc fill:#e8f1ff,stroke:#2563eb,stroke-width:2px

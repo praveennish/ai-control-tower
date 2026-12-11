@@ -12,10 +12,10 @@ services:
     ports:
       - "8080:8080"
 
-  control-plane:
+  control-tower:
     build:
       context: ../..
-      dockerfile: services/control-plane/Dockerfile
+      dockerfile: services/control-tower/Dockerfile
     ports:
       - "8000:8000"
 

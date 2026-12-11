@@ -10,7 +10,7 @@
   - 2 **Proposed** tooling decisions for Praveen to review.
 - **Repository scaffold** (structure only, no business logic):
   - `gateway/`: Go module with `/healthz` and `/readyz`. `/readyz` honestly returns 503 `no_policy_bundle`, per ADR-0007. Package stubs show where each responsibility will live. The code is commented for a Go learner (N19).
-  - `services/{control-plane,ui,mock-provider}`: Python uv workspace, each with `/healthz` and a test.
+  - `services/{control-tower,ui,mock-provider}`: Python uv workspace, each with `/healthz` and a test.
   - CI (`.github/workflows/ci.yml`) has three jobs:
     - Go: gofmt, vet, race tests;
     - Python: ruff, format, mypy strict, pytest with warnings as errors;

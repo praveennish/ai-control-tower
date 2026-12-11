@@ -2,24 +2,24 @@ sequenceDiagram
   autonumber
   participant C as Bank app
   participant G as AI Gateway
-  participant CP as Control Plane
+  participant CT as Control Tower
 
   Note over G: start-up: no bundle, all requests 503
-  G->>CP: GET bundle
-  CP-->>G: bundle v1 + signature
+  G->>CT: GET bundle
+  CT-->>G: bundle v1 + signature
   G->>G: verify, install, ready
   loop every 15 s
-    G->>CP: GET bundle (If-None-Match v1)
-    CP-->>G: 304 + signed heartbeat
+    G->>CT: GET bundle (If-None-Match v1)
+    CT-->>G: 304 + signed heartbeat
   end
-  Note over CP: control plane DOWN
-  G-xCP: GET bundle fails
+  Note over CT: Control Tower DOWN
+  G-xCT: GET bundle fails
   C->>G: request (age 3 min)
   G-->>C: 200 (governed by v1)
   C->>G: request (age 5 min 1 s)
   G-->>C: 503 governance_unavailable
-  Note over CP: control plane UP
-  G->>CP: GET bundle
-  CP-->>G: bundle v1 (fresh)
+  Note over CT: Control Tower UP
+  G->>CT: GET bundle
+  CT-->>G: bundle v1 (fresh)
   C->>G: request
   G-->>C: 200

@@ -1,0 +1,20 @@
+flowchart TB
+  admin["Platform operator"]
+  ui["Control Tower UI"]
+  ct["Control Tower<br/>service"]
+  pg[("PostgreSQL<br/>suspensions + audit")]
+  gw["AI Gateway<br/>bundle + suspension index"]
+  client["Bank app / agent"]
+
+  admin -->|"(1) Suspend consumer X<br/>+ reason"| ui
+  ui -->|"(2) POST /api/v1/suspensions"| ct
+  ct -->|"(3) store, audit,<br/>bump bundle version"| pg
+  gw -->|"(4) next poll, at most 15 s"| ct
+  ct -.->|"(5) signed bundle v+1<br/>with suspensions"| gw
+  client -->|"(6) request"| gw
+  gw -.->|"(7) 403 asset_suspended"| client
+
+  classDef dpc fill:#e8f1ff,stroke:#2563eb,stroke-width:2px
+  classDef cpc fill:#eafaf0,stroke:#16a34a,stroke-width:2px
+  class gw dpc
+  class ui,ct,pg cpc

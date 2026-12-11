@@ -1,7 +1,7 @@
 # UC-3 — Policy bundle sync and fail-closed (D-001)
 
 **Goal:** the gateway is always governed by a verifiable, recent policy, and refuses traffic when it
-is not. **Actors:** Gateway, control plane (system to system), Bank app.
+is not. **Actors:** Gateway, Control Tower (system to system), Bank app.
 **Requirements:** P2, N5, A2, B3.
 
 ## Component view
@@ -20,12 +20,13 @@ is not. **Actors:** Gateway, control plane (system to system), Bank app.
 | Catalog | approved providers (region, resident flag), models (price, max data class), routes (alias → targets, version) |
 | Identity | consumer key hashes → consumer, team, entitled aliases, quotas |
 | Spend | per paid provider: `spent_today`, `cap`, `day` (Asia/Dubai) |
+| Suspensions | active kill-switch entries `{asset_kind, asset_id, since}` (A5, CN-001, [UC-6](uc-06-kill-switch.md)) |
 | Signature | Ed25519 over the canonical JSON of everything above |
 
 ## Key design points
 
 - **Age is measured from the last signed proof of freshness, not from the last change.** On `304 Not
-  Modified`, the control plane also returns a small **signed heartbeat** (`version`, `issued_at`).
+  Modified`, the Control Tower also returns a small **signed heartbeat** (`version`, `issued_at`).
   Without it, an unchanged catalog would look stale and the gateway would wrongly fail closed.
 - **Atomic swap:** the gateway builds the new in-memory indexes and then swaps a single pointer.
   Requests never see half a bundle.

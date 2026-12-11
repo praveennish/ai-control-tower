@@ -1,14 +1,14 @@
 flowchart LR
   client["Bank app"]
   gw["AI Gateway<br/>bundle + age clock"]
-  cp["Control<br/>Plane API"]
+  ct["Control Tower<br/>service"]
   pg[("PostgreSQL")]
   ssm[("SSM<br/>signing key")]
 
-  cp -.->|"(0) load key"| ssm
-  gw -->|"(1) poll every 15 s"| cp
-  cp -->|"(2) snapshot"| pg
-  cp -.->|"(3) signed bundle<br/>or signed 304"| gw
+  ct -.->|"(0) load key"| ssm
+  gw -->|"(1) poll every 15 s"| ct
+  ct -->|"(2) snapshot"| pg
+  ct -.->|"(3) signed bundle<br/>or signed 304"| gw
   client -->|"(4) request"| gw
   gw -.->|"(5a) age under 5 min: 200"| client
   gw -.->|"(5b) age over 5 min: 503"| client

@@ -35,7 +35,7 @@ ResilientGate prototype (Go LLM proxy with JSON self-healing and caching), but i
 | Area | Choice | Why |
 |---|---|---|
 | Data plane (LLM + MCP gateway) | **Go** | Hot path on every AI call. Reuses ResilientGate. Praveen learns Go here. |
-| Control plane, evals, FinOps, remediation | **Python** (FastAPI) | Owner's primary language; better ecosystem for analytics and evaluation |
+| Control Tower, evals, FinOps, remediation | **Python** (FastAPI) | Owner's primary language; better ecosystem for analytics and evaluation |
 | UI | **Grafana** dashboards + **a light, decent Python web UI** | Demo-quality without learning a frontend framework |
 | Cloud | **AWS**, provisioned and torn down with **Terraform** | Clean setup and teardown per demo; minimum cost |
 | LLM providers | **Mock** (development, fault injection) and **Anthropic** (test and demo), chosen by run profile | Zero-cost development; real model for demos |

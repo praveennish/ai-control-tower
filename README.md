@@ -9,10 +9,10 @@ regulated UAE bank. This is a working interview demo.
 
 | # | Phase | Status |
 |---|---|---|
-| 1 | Requirements (FR/NFR) | **Frozen v1.0** (Milestone 1) |
-| 2 | APIs | **Frozen v1.0** (Milestone 1) |
-| 3 | HLD per use case | **Frozen v1.0** (Milestone 1) |
-| 4 | Scaffold + ADRs | **Done** (25 ADRs accepted) |
+| 1 | Requirements (FR/NFR) | **Frozen v1.1** (Milestone 1, CN-001 applied) |
+| 2 | APIs | **Frozen v1.1** (Milestone 1, kill switch added) |
+| 3 | HLD per use case | **Frozen v1.0** (Milestone 1); UC-6 kill switch **proposed** |
+| 4 | Scaffold + ADRs | **Done** (26 ADRs accepted) |
 | 5 | Build, milestone by milestone | Not started |
 
 ## Repository layout
@@ -20,7 +20,7 @@ regulated UAE bank. This is a working interview demo.
 | Path | Content |
 |---|---|
 | `gateway/` | AI Gateway, Go data plane (ADR-0003) |
-| `services/control-plane/` | Control Plane API, Python |
+| `services/control-tower/` | Control Tower service (catalog, keys, policy bundle, spend), Python |
 | `services/ui/` | Control Tower UI, Python (FastAPI + Jinja2 + HTMX) |
 | `services/mock-provider/` | Mock LLM, Anthropic Messages API subset |
 | `api/openapi/` | Public API contracts |
@@ -51,4 +51,4 @@ Diagrams: Mermaid sources in `docs/diagrams/src`, PNGs in `docs/diagrams/png`, r
 - [Learning path and reading list](docs/learning/reading-list.md)
 - [Architecture Decision Records](docs/adr/README.md)
 - [Scaffold and ADRs discussion](docs/discussions/004-scaffold-and-adrs.md)
-- [IBM control tower alignment (CN-001, open)](docs/discussions/005-ibm-control-tower-alignment.md)
+- [IBM control tower alignment (CN-001, closed)](docs/discussions/005-ibm-control-tower-alignment.md)

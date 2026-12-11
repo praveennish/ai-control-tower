@@ -44,7 +44,7 @@ error handling, structs and interfaces, goroutines and channels, `context`, `net
 implicit (duck typing, checked at compile time); goroutines are much cheaper than threads; there are no
 classes, only structs with methods; `context.Context` is passed explicitly everywhere.
 
-### 1.2 Modern Python for the control plane (⏱ 6–8 h, mostly refresh)
+### 1.2 Modern Python for the Control Tower service (⏱ 6–8 h, mostly refresh)
 
 | ⭐ | Resource | Focus |
 |---|---|---|
@@ -94,7 +94,7 @@ classes, only structs with methods; `context.Context` is passed explicitly every
 | ⭐ | [OpenTelemetry concepts](https://opentelemetry.io/docs/concepts/) | Traces, spans, context propagation, metrics, logs, Collector |
 | ⭐ | [OTel semantic conventions for GenAI](https://opentelemetry.io/docs/specs/semconv/gen-ai/) | `gen_ai.*` attributes on our spans (E1). **Interview topic.** |
 | ⭐ | [OTel Go getting started](https://opentelemetry.io/docs/languages/go/getting-started/) | Instrumenting the gateway |
-| 🔎 | [OTel Python getting started](https://opentelemetry.io/docs/languages/python/getting-started/) | Instrumenting the control plane |
+| 🔎 | [OTel Python getting started](https://opentelemetry.io/docs/languages/python/getting-started/) | Instrumenting the Control Tower |
 | 🔎 | [OTel Collector](https://opentelemetry.io/docs/collector/) | Receivers, processors, exporters; `filelog` for logs |
 | ⭐ | [Prometheus overview](https://prometheus.io/docs/introduction/overview/) | Pull model, metric types |
 | ⭐ | [Prometheus metric naming](https://prometheus.io/docs/practices/naming/) and [histograms](https://prometheus.io/docs/practices/histograms/) | Latency histograms, label cardinality |
@@ -106,7 +106,7 @@ classes, only structs with methods; `context.Context` is passed explicitly every
 
 | ⭐ | Resource | Why |
 |---|---|---|
-| ⭐ | [AWS Builders' Library: Static stability using Availability Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/) | The idea behind **D-001** (data plane keeps working without the control plane). Know it well enough to explain why we added *bounded* staleness for a bank. |
+| ⭐ | [AWS Builders' Library: Static stability using Availability Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/) | The idea behind **D-001** (the data plane keeps working without its control plane; for us, the gateway keeps working without the Control Tower). Know it well enough to explain why we added *bounded* staleness for a bank. |
 | ⭐ | [AWS Builders' Library: Avoiding fallback in distributed systems](https://aws.amazon.com/builders-library/avoiding-fallback-in-distributed-systems/) | Why fail-closed is safer than a clever fallback |
 | ⭐ | [AWS Builders' Library: Timeouts, retries and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) | Provider calls, bundle polling |
 | 🔎 | [AWS Builders' Library index](https://aws.amazon.com/builders-library/) | Browse "Fairness in multi-tenant systems" (quotas, Milestone 2) |
@@ -145,7 +145,7 @@ classes, only structs with methods; `context.Context` is passed explicitly every
 |---|---|---|
 | ⭐ | [Open Policy Agent docs](https://www.openpolicyagent.org/docs/latest/) and [Rego policy language](https://www.openpolicyagent.org/docs/latest/policy-language/) | Policy-as-code (B4) |
 | ⭐ | [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) | Our guardrail coverage matrix (N7). Interview topic. |
-| 🔎 | [OWASP API Security Top 10](https://owasp.org/API-Security/) | Gateway and control-plane API risks |
+| 🔎 | [OWASP API Security Top 10](https://owasp.org/API-Security/) | Gateway and Control Tower API risks |
 | 🔎 | [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) | Level 2 checklist (N7) |
 | ⭐ | [Model Context Protocol](https://modelcontextprotocol.io/) and its [specification](https://modelcontextprotocol.io/specification) | MCP gateway (B8) |
 
@@ -179,6 +179,6 @@ give the document title to search for.
 |---|---|---|
 | 1 | §0, §1.1 (Tour of Go, Go by Example), §1.3 (both LLM APIs) | Scaffold and ADRs together, then the mock provider (Python, familiar ground) |
 | 2 | §1.1 (Learn Go with Tests: up to HTTP server), §1.2 refresh, §2.2 | Gateway core in Go, pair-built with tests: auth, routing, adapter |
-| 3 | §2.1, §2.3, §1.4 | Control plane, bundle signing, telemetry, Terraform, first cloud run (after cost approval) |
+| 3 | §2.1, §2.3, §1.4 | Control Tower, bundle signing, telemetry, Terraform, first cloud run (after cost approval) |
 
 §2.4 and §3 run alongside Milestones 2–4.

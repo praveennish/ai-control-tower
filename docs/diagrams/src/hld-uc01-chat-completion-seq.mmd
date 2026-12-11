@@ -3,7 +3,7 @@ sequenceDiagram
   participant C as Bank app
   participant G as AI Gateway
   participant P as Provider
-  participant CP as Control Plane
+  participant CT as Control Tower
 
   C->>G: POST /v1/chat/completions
   alt bundle too old
@@ -24,4 +24,4 @@ sequenceDiagram
       G-->>C: 200 (OpenAI format)
     end
   end
-  G-)CP: usage event (async)
+  G-)CT: usage event (async)

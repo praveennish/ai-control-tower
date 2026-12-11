@@ -1,6 +1,6 @@
 # High-Level Design — Milestone 1
 
-- **Status:** **FROZEN v1.0** (2026-12-09)
+- **Status:** **FROZEN v1.0** (2026-12-09). UC-6 added 2026-12-11 as **proposed** (CN-001).
 - **Discussion:** [003-hld](../discussions/003-hld.md)
 - **Inputs:** [Requirements v1.0](../requirements/requirements.md), [APIs v1.0](../discussions/002-apis.md)
 
@@ -13,13 +13,13 @@
 | Edge proxy (Caddy) | — | Public TLS termination (automatic Let's Encrypt), path routing; the only public listener | N7, N18 |
 | **AI Gateway** | **Go** | Data plane. OpenAI-compatible API, consumer authentication, entitlement, alias routing, spend cap, provider adapters, telemetry. Enforces the signed policy bundle (D-001). | B1, B2, B3, B6, A2, L4, E1–E3, N1, N5 |
 | Mock LLM provider | Python | Anthropic Messages API subset, configurable latency and errors; plays the in-region model from Milestone 2 | B2, L1 |
-| **Control Plane API** | **Python** | Catalog, consumer keys, signed policy bundle, usage ingestion and daily spend aggregation, system status | A1, A2, B3, L4, L1 |
-| Control Tower UI | Python | Server-rendered admin UI (FastAPI + Jinja2 + HTMX). Calls the control-plane API only. | M1 |
+| **Control Tower service** | **Python** | Catalog, consumer keys, signed policy bundle, usage ingestion and daily spend aggregation, system status | A1, A2, B3, L4, L1 |
+| Control Tower UI | Python | Server-rendered admin UI (FastAPI + Jinja2 + HTMX). Calls the Control Tower API only. | M1 |
 | PostgreSQL | — | Catalog, keys (hashes), usage events, daily spend | A1, L4 |
 | OTel Collector, Tempo, Loki, Prometheus, Grafana | — | Traces, logs and metrics, plus dashboards as code | E1–E3, M3 |
 | AWS SSM Parameter Store | — | Anthropic key, service token, bundle signing keys (SecureString) | C8 |
 
-**Data plane vs control plane:** the gateway never calls the control plane on the request path. It works
+**Control Tower vs runtime control plane** (IBM four-layer terms, ADR-0026): the Control Tower *decides and observes*; the gateway is the runtime control plane that *enforces*. The gateway never calls the Control Tower on the request path. It works
 from an in-memory, signed policy bundle that it pulls every 15 s. If the bundle is older than 5 min,
 the gateway fails closed (D-001).
 
@@ -49,6 +49,7 @@ the gateway fails closed (D-001).
 | UC-3 | Policy bundle sync and fail-closed | D-001: governed or not served | [uc-03](uc-03-policy-bundle-sync.md) |
 | UC-4 | Daily spend cap | L4: hard cost control | [uc-04](uc-04-spend-cap.md) |
 | UC-5 | End-to-end telemetry | E1–E3: one trace from client to provider, correlated logs and metrics | [uc-05](uc-05-telemetry.md) |
+| UC-6 | Kill switch: suspend and resume (**proposed**, CN-001) | A5: stop a consumer, alias or route within 15 s, audited | [uc-06](uc-06-kill-switch.md) |
 
 ## 4. Cross-cutting design rules
 

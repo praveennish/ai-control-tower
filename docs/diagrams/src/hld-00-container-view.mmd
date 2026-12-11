@@ -5,14 +5,14 @@ flowchart TB
   subgraph aws["AWS UAE region"]
     caddy["Edge proxy (Caddy)<br/>TLS 443"]
 
-    subgraph dp["DATA PLANE"]
+    subgraph dp["CONTROL PLANE"]
       gw["AI Gateway<br/>(Go)"]
-      mock["Mock LLM<br/>(Python)"]
     end
+    mock["Mock LLM provider<br/>(Python)"]
 
-    subgraph cpl["CONTROL PLANE"]
+    subgraph ctw["CONTROL TOWER"]
       ui["Control Tower UI<br/>(Python)"]
-      cp["Control Plane API<br/>(Python)"]
+      ct["Control Tower service<br/>(Python)"]
       pg[("PostgreSQL")]
     end
 
@@ -31,23 +31,24 @@ flowchart TB
   caddy --> gw
   caddy --> ui
   caddy --> graf
-  ui -->|"REST"| cp
-  cp --> pg
-  gw -->|"signed bundle"| cp
+  ui -->|"REST"| ct
+  ct --> pg
+  gw -->|"signed bundle"| ct
   gw -->|"dev"| mock
   gw -->|"test / demo"| anth
   gw -->|"telemetry"| otel
-  cp -->|"telemetry"| otel
+  ct -->|"telemetry"| otel
   otel --> stores
   graf --> stores
   gw -.-> ssm
-  cp -.-> ssm
+  ct -.-> ssm
 
   classDef ext fill:#fff4e5,stroke:#d97706,stroke-width:2px
   classDef dpc fill:#e8f1ff,stroke:#2563eb,stroke-width:2px
   classDef cpc fill:#eafaf0,stroke:#16a34a,stroke-width:2px
   classDef obc fill:#f3e8ff,stroke:#7c3aed,stroke-width:2px
   class anth,ssm ext
-  class gw,mock,caddy dpc
-  class cp,ui,pg cpc
+  class gw,caddy dpc
+  class mock ext
+  class ct,ui,pg cpc
   class otel,stores,graf obc

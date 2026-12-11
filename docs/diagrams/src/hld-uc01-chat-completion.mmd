@@ -3,7 +3,7 @@ flowchart LR
   caddy["Edge<br/>(Caddy)"]
   gw["AI Gateway<br/>(3) in-memory checks"]
   prov["Provider<br/>mock or Anthropic"]
-  cp["Control<br/>Plane"]
+  ct["Control<br/>Tower"]
   otel["OTel<br/>Collector"]
 
   client -->|"(1) POST /v1/chat/completions"| caddy
@@ -12,7 +12,7 @@ flowchart LR
   prov -.->|"(5) response"| gw
   gw -.->|"(6) 200 OK"| caddy
   caddy -.->|"(7)"| client
-  gw -->|"(8) usage events"| cp
+  gw -->|"(8) usage events"| ct
   gw -->|"(9) span"| otel
 
   classDef ext fill:#fff4e5,stroke:#d97706,stroke-width:2px

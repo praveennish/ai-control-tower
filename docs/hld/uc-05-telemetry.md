@@ -10,8 +10,8 @@ correlated with logs and metrics in one place. **Actors:** Engineer or panel, al
 
 | Signal | Producer | Path | Store |
 |---|---|---|---|
-| Traces | Gateway, control plane (OTel SDKs) | OTLP → Collector | Tempo |
-| Metrics | Gateway, control plane `/metrics` | Prometheus scrape (exemplars carry `trace_id`) | Prometheus |
+| Traces | Gateway, Control Tower (OTel SDKs) | OTLP → Collector | Tempo |
+| Metrics | Gateway, Control Tower `/metrics` | Prometheus scrape (exemplars carry `trace_id`) | Prometheus |
 | Logs | All services, JSON to stdout | Collector `filelog` receiver | Loki |
 
 ## Span model (OpenTelemetry GenAI semantic conventions, version pinned at scaffold)

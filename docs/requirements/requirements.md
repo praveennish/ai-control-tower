@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | **1.0 — FROZEN for Milestone 1** (Milestones 2 to 5 provisional) |
-| Date | 2026-12-09 |
+| Version | **1.1 — FROZEN for Milestone 1** (CN-001 applied; Milestones 2 to 5 provisional) |
+| Date | 2026-12-11 |
 | Owner | Praveen |
 | Discussion log | [001-requirements](../discussions/001-requirements.md) |
 
@@ -67,8 +67,9 @@ everything.
 | B2 | Provider adapters: **mock** (configurable latency, errors, rate limiting) and **Anthropic** |
 | B3 | Consumer authentication with per-consumer API keys (stored hashed) |
 | B6 | Logical model aliases (e.g. `bank-chat-standard`) mapped to physical models through **versioned routes** |
-| A1 | Service catalog: providers and endpoints, models, agents, MCP servers and tools, consumer apps. Each entry has owner, team, risk tier, **maximum data classification**, hosting region and lifecycle state. |
+| A1 | Service catalog: providers and endpoints, models, agents, MCP servers and tools, consumer apps. Each entry has owner, team, risk tier, **maximum data classification**, hosting region and lifecycle state. **Agent** entries also record purpose, models used, allowed tools, datasets touched and MCP server connections (CN-001). |
 | A2 | The gateway routes only to catalogued assets that have an owner and are in an approved state |
+| A5 | **Kill switch** (CN-001): suspend an agent, consumer, model or route from the Control Tower. The gateway enforces it within one bundle interval (≤ 15 s) with `403 asset_suspended`; every suspend and resume is audited. |
 | C8 | Provider secrets are held in a secrets store (AWS SSM Parameter Store SecureString) and never appear in config, logs or the UI |
 | E1 | OpenTelemetry tracing with **GenAI semantic conventions**, consumer → gateway → provider |
 | E2 | Metrics by consumer, model and provider: requests, errors, latency, tokens |
@@ -93,6 +94,8 @@ is sent to the SIEM.
 | C4 | **Residency enforcement**: Confidential data and above go only to UAE-resident endpoints; otherwise reroute or block with an explained reason |
 | C7 | No prompt or response persistence by default. Payload logging is redacted, opt-in per asset and time-limited. |
 | B8 | **MCP gateway**: proxies `tools/list` and `tools/call`, enforces a per-agent tool allow-list, validates arguments, audits every call |
+| B13 | **Agent identity** (CN-001): each agent has its own credential under its consumer app. The gateway derives the agent ID from the credential, not from a header; `X-Agent-Run-Id` is for correlation only. |
+| B14 | **Human approval for high-impact tool calls** (CN-001): MCP tools tagged `requires_approval` are held in an approval queue in the UI. Approve or deny is audited. Timeout = **deny** (fail closed, ADR-0021). |
 | F1 | **Tamper-evident audit log** (hash chain) of admin changes, policy decisions, access and tool calls; verifiable by CLI |
 | F5 | Security events forwarded to a **SIEM** (mock sink in the demo) |
 
@@ -145,7 +148,7 @@ demo with seeded data and one-click reset.
 | L3 | One-click demo reset |
 | M1+ | Complete Control Tower UI: access and policies, reliability, FinOps, controls and audit, lifecycle, vendors, governance |
 
-**Must count:** 52 across 5 milestones (17 / 10 / 8 / 10 / 7, with M1 counted in both milestones 1 and 5).
+**Must count:** 55 across 5 milestones (18 / 12 / 8 / 10 / 7, with M1 counted in both milestones 1 and 5).
 
 ## 5. Non-functional requirements
 
@@ -153,9 +156,9 @@ demo with seeded data and one-click reset.
 |---|---|---|---|
 | N1 | Gateway overhead | p95 < 10 ms without guardrails; < 30 ms with PII scanning on an 8 KB prompt (provider time excluded) | 1 / 2 |
 | N2 | Throughput | At least 200 RPS against the mock provider on the demo instance (verified with a lightweight load script) | 3 |
-| N3 | Control-plane API and UI | API p95 < 300 ms; UI pages < 2 s | 1 |
+| N3 | Control Tower API and UI | API p95 < 300 ms; UI pages < 2 s | 1 |
 | N4 | Availability design | Designed for 99.9%. The demo runs on a single instance, and the scale-out path is documented. | 1 |
-| N5 | Control-plane dependency | **Bounded staleness, then fail closed** (D-001 = B). The gateway serves governed traffic from a signed bundle no older than `POLICY_MAX_STALENESS` (default 5 min). After that it returns 503 + `Retry-After`. Verified by a test that stops the control plane. | 1 |
+| N5 | Control Tower dependency | **Bounded staleness, then fail closed** (D-001 = B). The gateway serves governed traffic from a signed bundle no older than `POLICY_MAX_STALENESS` (default 5 min). After that it returns 503 + `Retry-After`. Verified by a test that stops the Control Tower. | 1 |
 | N6 | Failure semantics | P1 is tested explicitly for every control | 2 |
 | N7 | Security baseline | TLS everywhere; OWASP ASVS L2 for APIs; OWASP LLM Top 10 coverage matrix; least privilege; non-root containers; SBOM | 1–2 |
 | N8 | Data residency | Demo infrastructure in AWS **me-central-1 (UAE)** (opt-in availability to be confirmed by owner). Anthropic is the only non-resident endpoint and is flagged as such. Synthetic data only. | 1 |
@@ -205,7 +208,11 @@ demo with seeded data and one-click reset.
 | K4 | Governance forum charters (AI Design Authority, CAB, service review) | S |
 | K5 | Policy exceptions register | S |
 | M2 | Role-based views | S |
-| N14 | Control plane RPO 15 min / RTO 1 h with a drilled DR | S |
+| N14 | Control Tower RPO 15 min / RTO 1 h with a drilled DR | S |
+| A6 | Shadow-agent discovery: flag traffic from unregistered agent IDs, or keys used by more agents than registered (CN-001, target M3). Sees only gateway traffic; bank egress controls cover the rest. | S |
+| E7 | Agent behaviour anomaly detection: spikes in tool-call rate, denied-tool attempts or tokens; optional suspend via A5 as a needs-approval runbook (CN-001, target M3) | S |
+| F9 | Excessive-permission report: entitlements unused for N days, with a revoke recommendation (CN-001, target M4) | S |
+| E8 | Human-intervention rate per agent: approvals, denials, overrides (CN-001, target M5) | S |
 
 ## 7. Freeze record
 
@@ -214,3 +221,4 @@ demo with seeded data and one-click reset.
 | 0.1 | 2026-12-09 | — | Initial draft (chat) |
 | 0.2 | 2026-12-09 | — | Milestones, M-only scope, AWS/Terraform, cost rules, D-001 opened |
 | 1.0 | 2026-12-09 | Praveen | Frozen for Milestone 1. D-001 = B. Milestones 2 to 5 provisional; re-analysed after Milestone 1. |
+| 1.1 | 2026-12-11 | Praveen | CN-001 ([005](../discussions/005-ibm-control-tower-alignment.md)): A1 amended, A5 added to M1; B13, B14 added to M2; A6, E7, F9, E8 added to the backlog. Terminology per ADR-0026. |

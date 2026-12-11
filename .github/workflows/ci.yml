@@ -56,9 +56,9 @@ jobs:
           - name: gateway
             context: gateway
             file: gateway/Dockerfile
-          - name: control-plane
+          - name: control-tower
             context: .
-            file: services/control-plane/Dockerfile
+            file: services/control-tower/Dockerfile
           - name: ui
             context: .
             file: services/ui/Dockerfile
