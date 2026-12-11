@@ -1,41 +1,22 @@
 package main
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"testing"
+
+	"github.com/praveennish/ai-control-tower/gateway/internal/bundle"
 )
 
-// GO: tests are functions named TestXxx(t *testing.T) in *_test.go files; run with `go test ./...`.
-// This is a table-driven test, the most common Go testing style (like pytest.mark.parametrize).
-func TestHealthEndpoints(t *testing.T) {
-	cases := []struct {
-		name       string
-		path       string
-		wantStatus int
-	}{
-		{name: "liveness is ok", path: "/healthz", wantStatus: http.StatusOK},
-		{name: "not ready without a policy bundle", path: "/readyz", wantStatus: http.StatusServiceUnavailable},
+func TestProviderFactoryResolvesTheSecretReference(t *testing.T) {
+	factory := newProviderFactory(func(k string) string {
+		if k == "MOCK_PROVIDER_API_KEY" {
+			return "dev-mock-key"
+		}
+		return ""
+	})
+	if _, err := factory("mock", bundle.Provider{Type: "mock", BaseURL: "http://mock", SecretRef: "MOCK_PROVIDER_API_KEY"}); err != nil {
+		t.Fatalf("got %v", err)
 	}
-
-	mux := newMux()
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			rec := httptest.NewRecorder() // GO: an in-memory ResponseWriter; no network needed.
-			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
-			if rec.Code != tc.wantStatus {
-				t.Fatalf("GET %s: got status %d, want %d", tc.path, rec.Code, tc.wantStatus)
-			}
-		})
-	}
-}
-
-func TestEnvOr(t *testing.T) {
-	t.Setenv("ACT_TEST_VAR", "set")
-	if got := envOr("ACT_TEST_VAR", "fallback"); got != "set" {
-		t.Fatalf("got %q, want %q", got, "set")
-	}
-	if got := envOr("ACT_TEST_VAR_MISSING", "fallback"); got != "fallback" {
-		t.Fatalf("got %q, want %q", got, "fallback")
+	if _, err := factory("anthropic", bundle.Provider{Type: "anthropic", BaseURL: "https://x", SecretRef: "MISSING"}); err == nil {
+		t.Fatal("a provider without its secret was accepted")
 	}
 }

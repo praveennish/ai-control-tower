@@ -1,0 +1,34 @@
+flowchart TB
+  client["Bank app or agent<br/>(any OpenAI SDK)"]
+  subgraph GW[" "]
+    direction TB
+    t0["AI GATEWAY (Go)"]
+    http["httpapi<br/>handlers, error envelope,<br/>request IDs, access log"]
+    authp["auth<br/>SHA-256 key hash"]
+    oa["openai<br/>strict decode + validate<br/>(the contract)"]
+    rt["router<br/>alias → route, entitlement,<br/>route limits (ADR-0027)"]
+    st["bundle.Store<br/>current snapshot +<br/>staleness clock (D-001)"]
+    ad["provider/anthropic<br/>OpenAI ↔ Messages<br/>translation, error mapping"]
+    cfg["config<br/>env vars, fail fast"]
+  end
+  src["Bundle source<br/>step 3: local file<br/>step 4: signed Control Tower API"]
+  prov["Mock provider (dev)<br/>or Anthropic (test, demo)"]
+
+  client -->|"(1) POST /v1/chat/completions"| http
+  http -->|"(2) fresh?"| st
+  http -->|"(3) who?"| authp
+  http -->|"(4) valid?"| oa
+  http -->|"(5) entitled, within limits?"| rt
+  http -->|"(6) call"| ad
+  ad -->|"(7) POST /v1/messages"| prov
+  src -->|"every 15 s"| st
+  cfg -.-> http
+
+  classDef title fill:#1f2937,color:#ffffff,stroke:#1f2937
+  classDef pkg fill:#e8f1ff,stroke:#2563eb,stroke-width:2px
+  classDef ext fill:#f3f4f6,stroke:#6b7280,stroke-width:2px
+  classDef planned fill:#fff7e6,stroke:#d97706,stroke-width:2px,stroke-dasharray:5 3
+  class t0 title
+  class http,authp,oa,rt,st,ad,cfg pkg
+  class client,prov ext
+  class src planned

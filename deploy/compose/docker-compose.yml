@@ -9,6 +9,14 @@ services:
       context: ../../gateway
     environment:
       GATEWAY_PORT: "8080"
+      # Dev stand-in for the signed bundle until the Control Tower serves it (M1 step 4).
+      GATEWAY_BUNDLE_FILE: /etc/act/bundle.json
+      # Dev-only, not a secret: the mock accepts any key. Real keys come from SSM (step 7).
+      MOCK_PROVIDER_API_KEY: dev-mock-key
+    volumes:
+      - ./dev-bundle.json:/etc/act/bundle.json:ro
+    depends_on:
+      - mock-provider
     ports:
       - "8080:8080"
 

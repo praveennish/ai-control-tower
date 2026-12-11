@@ -1,6 +1,8 @@
-// Command gateway is the AI Control Tower data plane.
+// Command gateway is the AI Gateway: the runtime control plane that enforces the policy bundle on
+// every model call (ADR-0026).
 //
-// Scaffold version: it only serves health endpoints. Real routes arrive in Milestone 1.
+// Milestone 1, step 3: consumer API, policy checks and the Anthropic adapter. The policy bundle
+// comes from a local file until the Control Tower serves signed bundles (step 4).
 //
 // Go notes for Python developers are marked "GO:" throughout this file.
 package main
@@ -8,12 +10,21 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/praveennish/ai-control-tower/gateway/internal/bundle"
+	"github.com/praveennish/ai-control-tower/gateway/internal/config"
+	"github.com/praveennish/ai-control-tower/gateway/internal/httpapi"
+	"github.com/praveennish/ai-control-tower/gateway/internal/provider"
+	"github.com/praveennish/ai-control-tower/gateway/internal/provider/anthropic"
 )
 
 // version is overwritten at build time:
@@ -27,69 +38,84 @@ func main() {
 	// GO: slog is the standard-library structured logger. JSONHandler writes one JSON object per
 	// line to stdout (ADR-0020: logs go to stdout and are collected into Loki).
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(logger); err != nil {
+		logger.Error("gateway failed", "event", "server.failed", "error", err)
+		os.Exit(1)
+	}
+}
 
-	addr := ":" + envOr("GATEWAY_PORT", "8080")
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           newMux(),
-		ReadHeaderTimeout: 10 * time.Second, // protects against slow-header (slowloris) clients
+func run(logger *slog.Logger) error {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("invalid configuration: %w", err)
 	}
 
 	// GO: NotifyContext returns a context that is cancelled when SIGINT or SIGTERM arrives.
-	// A context is how Go passes cancellation and deadlines; there is no Python equivalent
-	// built into the language, so it is passed explicitly as the first argument.
+	// A context is how Go passes cancellation and deadlines; it is passed explicitly as the first
+	// argument.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop() // GO: defer runs when main returns, like a finally block.
+	defer stop() // GO: defer runs when run returns, like a finally block.
 
-	// GO: "go f()" starts f in a goroutine, a lightweight concurrent function (much cheaper than
-	// a Python thread). The server runs there while main waits for a shutdown signal.
+	store := bundle.NewStore(cfg.MaxStaleness, time.Now)
+	// GO: "go f()" starts f in a goroutine, a lightweight concurrent function. The refresher polls
+	// for a new bundle every interval until ctx is cancelled.
+	go store.Run(ctx, bundle.FileSource{Path: cfg.BundleFile, Now: time.Now}, cfg.BundleRefresh, logger)
+
+	handler := &httpapi.Handler{
+		Store:           store,
+		Providers:       newProviderFactory(os.Getenv),
+		Log:             logger,
+		Now:             time.Now,
+		MaxBodyBytes:    cfg.MaxBodyBytes,
+		ProviderTimeout: cfg.ProviderTimeout,
+		RetryAfter:      cfg.BundleRefresh,
+	}
+	srv := &http.Server{
+		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.Port)),
+		Handler:           handler.Routes(),
+		ReadHeaderTimeout: 10 * time.Second, // protects against slow-header (slowloris) clients
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      cfg.ProviderTimeout + 10*time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
+	// GO: a buffered channel lets the server goroutine report a start-up failure to this one.
+	serveErr := make(chan error, 1)
 	go func() {
-		logger.Info("gateway starting", "event", "server.starting", "addr", addr, "version", version)
+		logger.Info("gateway starting", "event", "server.starting", "addr", srv.Addr, "version", version)
 		// GO: errors are ordinary return values, not exceptions. ErrServerClosed is the normal
 		// result of a graceful shutdown, so it is not treated as a failure.
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Error("server failed", "event", "server.failed", "error", err)
-			os.Exit(1)
+			serveErr <- err
 		}
 	}()
 
-	<-ctx.Done() // GO: blocks until the context is cancelled (the signal arrived).
+	// GO: select waits for whichever happens first: a shutdown signal or a server failure.
+	select {
+	case err := <-serveErr:
+		return err
+	case <-ctx.Done():
+	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		logger.Error("shutdown failed", "event", "server.shutdown_failed", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("shutdown: %w", err)
 	}
 	logger.Info("gateway stopped", "event", "server.stopped")
+	return nil
 }
 
-// newMux builds the HTTP routes. It is a separate function so tests can call it without
-// starting a real server.
-func newMux() *http.ServeMux {
-	mux := http.NewServeMux()
-
-	// Liveness: the process is running.
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
-	})
-
-	// Readiness: per ADR-0007 the gateway is ready only with a fresh, verified policy bundle.
-	// The scaffold has no bundle yet, so it is honestly NOT ready.
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte(`{"status":"not_ready","reason":"no_policy_bundle"}`))
-	})
-
-	return mux
-}
-
-// envOr returns the environment variable's value, or fallback when it is unset or empty.
-func envOr(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+// newProviderFactory returns the function that builds provider clients. In Milestone 1 a provider's
+// secret_ref names an environment variable that holds its API key; step 7 reads SSM instead.
+// One HTTP client (with its connection pool) is shared by every provider call.
+func newProviderFactory(getenv func(string) string) httpapi.ProviderFactory {
+	httpClient := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}
+	return func(id string, p bundle.Provider) (provider.Client, error) {
+		key := getenv(p.SecretRef)
+		if key == "" {
+			return nil, fmt.Errorf("provider %q: secret %q is not set", id, p.SecretRef)
+		}
+		return &anthropic.Client{BaseURL: p.BaseURL, APIKey: key, HTTP: httpClient}, nil
 	}
-	return fallback
 }
