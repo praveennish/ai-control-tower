@@ -40,6 +40,11 @@ ResilientGate prototype (Go LLM proxy with JSON self-healing and caching), but i
 8. **Decision log** (added 2026-12-11 at the owner's request). Every decision, with its options and
    trade-offs, lives in a discussion decisions table, an ADR or a change note, and is listed in
    [`docs/decision-log.md`](../decision-log.md). A decision isn't final until it is indexed there.
+9. **Resume facts** (added 2026-12-11 at the owner's request). A private Google Drive document,
+   "AI Control Tower — resume facts" (folder "AI Control Tower"), lists what is **Built** versus
+   **Designed / Planned**, with evidence, draft resume bullets and a "do not claim yet" list. It is
+   updated at each milestone, and at any build step that changes what can honestly be claimed. It is
+   kept out of this public repo.
 
 ## Technology direction (agreed)
 
