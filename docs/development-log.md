@@ -38,7 +38,7 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | Tooling ADRs accepted | ADR-0023 (Python: uv, Ruff, mypy strict, pytest) and ADR-0024 (Go: standard library first, slog, vet, race tests). Phase 4 closed. | | [ADR README](adr/README.md) |
 | IBM alignment | Compared the design with IBM's four-layer AI agent control tower model. The structure matched, but there were 4 agent-specific gaps: agent identity, human approval, kill switch, shadow agents. There was also a naming clash. | An AI-literate panel will use this vocabulary | [005](discussions/005-ibm-control-tower-alignment.md) |
 
-## 2026-12-11 — Day 3: change note, rename, kill switch, first build step
+## 2026-12-11 — Day 3: change note, rename, kill switch, first build steps
 
 | Step | What happened | Why it matters | Read |
 |---|---|---|---|
@@ -47,6 +47,7 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | **UC-6 kill switch** frozen | Suspend a consumer, alias, route or **all traffic**; enforced through the signed bundle within 15 s; audited. Agent suspension comes in M2, route fallback in M3. | A "big red button" with no new path between tower and gateway | [UC-6](hld/uc-06-kill-switch.md) |
 | Website brief | A product brief for the website builder, covering every milestone and backlog item with honest status | The website stays accurate about what's built and what's planned | [brief](website/product-brief.md) |
 | **Phase 5, step 1: consumer API contract** | OpenAPI 3.1 contract for `/v1/chat/completions` (including tool calling) and `/v1/models`. Unknown fields are rejected with `400`. 8 error codes with examples. Lint runs in CI. | Contract-first: the gateway will be built and tested against it | [006](discussions/006-consumer-contract.md), [contract](../api/openapi/consumer-v1.yaml) |
+| **Phase 5, step 2: mock provider** | A service that answers like the Anthropic Messages API, with text and tool-use replies, real error shapes, and faults on demand (latency, 500/529, rate limits, `[mock:...]` directives). 73 tests, including tests with the official Anthropic SDK. Found 2 API rules that clash with the contract (F1, F2). | The gateway can be built and failure demos rehearsed at zero model cost | [007](discussions/007-mock-provider.md), [service](../services/mock-provider/README.md) |
 
 ---
 
@@ -55,8 +56,8 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | # | Step | Status |
 |---|---|---|
 | 1 | Consumer OpenAPI contract | **Done** (2026-12-11) |
-| 2 | Mock provider (Anthropic Messages subset, configurable faults) | Next |
-| 3 | Gateway core: auth, routing, Anthropic adapter, error mapping | Planned |
+| 2 | Mock provider (Anthropic Messages subset, configurable faults) | **Done** (2026-12-11) |
+| 3 | Gateway core: auth, routing, Anthropic adapter, error mapping | Next (waiting on F1/F2 decision) |
 | 4 | Control Tower: catalog, consumer keys, signed bundle, suspensions | Planned |
 | 5 | Spend cap (reservation and settlement) | Planned |
 | 6 | Telemetry: OTel traces, metrics, logs, Grafana dashboards | Planned |

@@ -13,7 +13,7 @@ regulated UAE bank. This is a working interview demo.
 | 2 | APIs | **Frozen v1.1** (Milestone 1, kill switch added) |
 | 3 | HLD per use case | **Frozen v1.0** (Milestone 1, UC-0 to UC-6) |
 | 4 | Scaffold + ADRs | **Done** (26 ADRs accepted) |
-| 5 | Build, milestone by milestone | **In progress**: Milestone 1 step 1 (consumer API contract) done |
+| 5 | Build, milestone by milestone | **In progress**: Milestone 1 steps 1–2 done (consumer API contract, mock provider) |
 
 ## Repository layout
 

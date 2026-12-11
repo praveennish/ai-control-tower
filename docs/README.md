@@ -14,6 +14,7 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | 5 | [HLD overview](hld/README.md), then UC-0 to UC-6 | Components and arrows: how a request flows end to end |
 | 6 | [ADRs](adr/README.md) | 26 decisions, each with context, consequences and alternatives |
 | 7 | [Consumer API contract](../api/openapi/consumer-v1.yaml) and [notes](discussions/006-consumer-contract.md) | The first Milestone 1 build step |
+| 7b | [Mock provider](discussions/007-mock-provider.md) and [service README](../services/mock-provider/README.md) | The second build step: a free, fault-injecting stand-in for the LLM API |
 | 8 | [IBM four-layer alignment](discussions/005-ibm-control-tower-alignment.md) | How the design maps onto the industry reference model |
 | 9 | [Learning path and reading list](learning/reading-list.md) | What to read to build and explain this |
 
@@ -38,4 +39,4 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | 2. APIs | Frozen v1.1 |
 | 3. HLD (UC-0 to UC-6) | Frozen |
 | 4. Scaffold and ADRs | Done (26 ADRs) |
-| 5. Build Milestone 1 | **In progress**: step 1 of 7 (consumer API contract) done |
+| 5. Build Milestone 1 | **In progress**: steps 1–2 of 7 done (consumer API contract, mock provider) |

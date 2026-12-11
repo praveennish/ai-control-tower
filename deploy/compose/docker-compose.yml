@@ -32,3 +32,8 @@ services:
       dockerfile: services/mock-provider/Dockerfile
     ports:
       - "8002:8002"
+    # Behaviour knobs (see services/mock-provider/README.md). Realistic latency, no injected errors.
+    environment:
+      MOCK_LATENCY_MS: "300"
+      MOCK_LATENCY_JITTER_MS: "200"
+      MOCK_ERROR_RATE: "0"

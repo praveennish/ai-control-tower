@@ -17,6 +17,7 @@ dev = [
     "control-tower",
     "ui",
     "mock-provider",
+    "anthropic>=2.20",
     "httpx2>=0.1",
     "mypy>=1.13",
     "pytest>=8.3",

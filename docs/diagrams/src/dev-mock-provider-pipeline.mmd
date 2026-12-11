@@ -1,0 +1,47 @@
+flowchart TB
+  req["Gateway's Anthropic adapter<br/>POST /v1/messages"]
+  c1{"(1) x-api-key or<br/>Bearer token?"}
+  c2{"(2) anthropic-version<br/>supported?"}
+  c3{"(3) Under the per-key<br/>rate limit?"}
+  c4{"(4) Body parses?<br/>(unknown fields rejected)"}
+  c5{"(5) Model served,<br/>params allowed?"}
+  f1["(6) Faults: latency,<br/>error rate, [mock:...]<br/>directives"]
+  gen{"(7) Generate reply"}
+  t1["tool_use block<br/>args from input_schema<br/>stop_reason tool_use"]
+  t2["text block<br/>deterministic text<br/>end_turn / max_tokens /<br/>stop_sequence"]
+  ok["200 + usage tokens<br/>request-id header"]
+
+  e401["401 authentication_error"]
+  e400["400 invalid_request_error"]
+  e429["429 rate_limit_error<br/>+ retry-after"]
+  e400b["400 invalid_request_error"]
+  e404["404 not_found_error"]
+  e5xx["500 api_error<br/>529 overloaded_error"]
+
+  req --> c1
+  c1 -->|"yes"| c2
+  c1 -->|"no"| e401
+  c2 -->|"yes"| c3
+  c2 -->|"no"| e400
+  c3 -->|"yes"| c4
+  c3 -->|"no"| e429
+  c4 -->|"yes"| c5
+  c4 -->|"no"| e400b
+  c5 -->|"yes"| f1
+  c5 -->|"unknown model"| e404
+  c5 -->|"param not allowed"| e400b
+  f1 -->|"no fault"| gen
+  f1 -->|"injected"| e5xx
+  gen -->|"tools offered,<br/>new user turn"| t1
+  gen -->|"otherwise"| t2
+  t1 --> ok
+  t2 --> ok
+
+  classDef good fill:#eafaf0,stroke:#16a34a,stroke-width:2px
+  classDef bad fill:#fdecec,stroke:#dc2626,stroke-width:2px
+  classDef step fill:#e8f1ff,stroke:#2563eb,stroke-width:2px
+  classDef fault fill:#fff7e6,stroke:#d97706,stroke-width:2px
+  class ok,t1,t2 good
+  class e401,e400,e429,e400b,e404,e5xx bad
+  class c1,c2,c3,c4,c5,gen step
+  class f1 fault
