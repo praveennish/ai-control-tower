@@ -34,5 +34,6 @@ Editorial changes (terminology, file names) are allowed when they carry a dated 
 | [0025](0025-diagrams-as-code-mermaid-rendered-to-svg-and-png.md) | Diagrams as code: Mermaid rendered to SVG and PNG | documentation | Accepted |
 | [0026](0026-adopt-ibm-four-layer-terminology.md) | Adopt IBM four-layer terminology (Control Tower vs runtime control plane) | architecture | Accepted |
 | [0027](0027-reject-parameters-a-routes-model-cannot-honour.md) | Reject parameters a route's model cannot honour (per-route capability flags) | gateway, contract | Accepted |
+| [0028](0028-integration-tests-on-the-compose-stack-and-k6-for-performance.md) | Integration tests on the Compose stack; k6 for performance | testing | Accepted |
 
 Template: [0000-template.md](0000-template.md)

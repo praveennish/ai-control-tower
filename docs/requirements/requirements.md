@@ -187,7 +187,7 @@ demo with seeded data and one-click reset.
 | C3b | Reversible tokenisation with an in-region vault | S |
 | C5 | Prompt-injection and jailbreak detection on inputs and tool outputs | S |
 | C6 | Output guardrails (sensitive-data leakage, unapproved financial advice) | C |
-| D4 | Full load and capacity testing with Locust and a capacity report | S |
+| D4 | Full load and capacity testing with k6 and a capacity report (tool changed from Locust by ADR-0028) | S |
 | D7 | Backup and restore, RTO/RPO, DR drill evidence (supports former N14) | S |
 | E6 | Agent-run view | S |
 | F3 | Automated evidence collection | S |
@@ -222,3 +222,4 @@ demo with seeded data and one-click reset.
 | 0.2 | 2026-12-09 | — | Milestones, M-only scope, AWS/Terraform, cost rules, D-001 opened |
 | 1.0 | 2026-12-09 | Praveen | Frozen for Milestone 1. D-001 = B. Milestones 2 to 5 provisional; re-analysed after Milestone 1. |
 | 1.1 | 2026-12-11 | Praveen | CN-001 ([005](../discussions/005-ibm-control-tower-alignment.md)): A1 amended, A5 added to M1; B13, B14 added to M2; A6, E7, F9, E8 added to the backlog. Terminology per ADR-0026. |
+| 1.1 (note) | 2026-12-11 | Praveen | Backlog D4: load-test tool changed from Locust to k6 (ADR-0028). Scope unchanged. |

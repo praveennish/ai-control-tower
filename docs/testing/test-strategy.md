@@ -15,9 +15,9 @@
 | **Contract** | Two sides agree on a format | OpenAPI lint; Python-signed bundle verified in Go (`testdata/contract.json`); Anthropic and OpenAI SDK fidelity tests | Every push (CI) | Built |
 | **Fuzz** | Random input never crashes the parsers | `FuzzDecodeChatRequest`, `FuzzOpenBundle` | Short run on every push; long runs before a milestone | Built |
 | **Concurrency** | No data races; no double-processing under parallel requests | `go test -race`; concurrent bundle swaps; concurrent Control Tower changes | Every push (CI) | Built |
-| **Integration (end-to-end)** | The real services work together: Control Tower + PostgreSQL + gateway + mock, driven by an OpenAI SDK | `tests/integration/` *(proposed, see section 4)* | Every push (CI) | **Planned**: run by hand so far (009 §2) |
-| **Performance and stress** | NFR targets: N1 gateway overhead p95 < 10 ms; N3 Control Tower API p95 < 300 ms; N2 200 RPS (M3) | `tests/perf/` *(proposed)* | Short smoke on push; full run at the milestone gate | **Planned** |
-| **Resilience** | Fail-closed behaviour under outages (N5, P1 for every control, N6) | Part of integration: stop the Control Tower, the database, the provider | Every push, plus the milestone gate | **Planned**: run by hand so far |
+| **Integration (end-to-end)** | The real services work together: Control Tower + PostgreSQL + gateway + mock, driven by an OpenAI SDK | `tests/integration/` on the Docker Compose stack (ADR-0028); `make integration` | Every push (CI job `integration`) | Built (25 tests) |
+| **Performance and stress** | NFR targets: N1 gateway overhead p95 < 10 ms; N3 Control Tower API p95 < 300 ms; N2 200 RPS (M3) | `tests/perf/`, k6 (ADR-0028) | Short smoke on push; full run at the milestone gate | **Planned**: end of Milestone 1, after telemetry |
+| **Resilience** | Fail-closed behaviour under outages (N5, P1 for every control, N6) | `tests/integration/test_3_resilience.py`: stops the Control Tower, the database and the provider | Every push (CI) | Built |
 
 **Coverage gate (N15):** at least 80% of statements, enforced in CI. Today: Python **99%**, Go **93%**.
 
@@ -36,7 +36,7 @@ Every component is tested for:
 
 ## 3. Scenario catalogue
 
-✅ = automated test in the repo. 🟡 = verified by hand (009 §2), to be automated by the integration suite.
+✅ = automated test in the repo. Integration tests (`it/…`) live in `tests/integration/` and run against the real stack.
 
 ### UC-1 Governed chat completion (gateway)
 
@@ -57,7 +57,7 @@ Every component is tested for:
 | Oversized provider response | edge | ✅ `TestOversizedProviderResponseIsCutAndRejected` |
 | Body over the size limit | edge | ✅ `TestBodyTooLarge` |
 | Parallel requests during policy swaps (race detector) | concurrency | ✅ `TestConcurrentRequestsDuringBundleSwaps` |
-| Real OpenAI SDK through the real stack | integration | 🟡 008 §2, 009 §2 |
+| Real OpenAI SDK through the real stack: text, tool loop, forced tool choice, headers, refusals, provider 529/500/timeout | integration | ✅ `it/test_1_requests.py` (13 cases) |
 
 ### UC-2 Onboarding, catalog and keys (Control Tower)
 
@@ -73,7 +73,7 @@ Every component is tested for:
 | Admin vs gateway token; acting user required and validated | security | ✅ `test_admin_token_is_required`, `test_invalid_acting_users_are_refused` |
 | Models and migrations never drift | integrity | ✅ `test_migrations_match_the_models` |
 | Database down → not ready, no partial bundle | resilience | ✅ `test_readyz_reports_a_database_outage`, `test_bundle_endpoint_fails_cleanly…` |
-| Revoked key refused at the gateway within one poll | integration | 🟡 009 §2 |
+| New key works and revoked key is refused within one poll; entitlement removal → 404 | integration | ✅ `it/test_key_issue_and_revocation`, `test_entitlement_removal` |
 
 ### UC-3 Signed bundle and fail-closed (D-001, N5)
 
@@ -88,8 +88,10 @@ Every component is tested for:
 | Fresh at the limit, stale one second later | boundary | ✅ `TestStoreFreshnessFollowsD001` |
 | Control Tower down / bad answers / HTML / redirect loop | resilience | ✅ `TestRefreshAppliesUpdates…`, `TestHTTPSourceEdges` |
 | Random envelopes never crash the verifier | fuzz | ✅ `FuzzOpenBundle` |
-| **Real Control Tower stopped → 503 after the limit → recovery** (N5) | integration | 🟡 009 §2 |
-| Gateway with the wrong public key never serves | integration | 🟡 009 §2 |
+| **Real Control Tower stopped → still served within the limit → 503 + Retry-After after it, not before → recovery** (N5) | resilience | ✅ `it/test_control_tower_outage_fails_closed_then_recovers` |
+| Database stopped → Control Tower not ready, gateway keeps its last good bundle | resilience | ✅ `it/test_database_outage_keeps_the_gateway_governed` |
+| Provider stopped → 502/504, never a hang; recovery | resilience | ✅ `it/test_provider_outage_is_an_upstream_error_not_a_hang` |
+| Gateway with the wrong public key never serves | security | ✅ `it/test_gateway_with_the_wrong_signing_key_never_serves` |
 
 ### UC-6 Kill switch
 
@@ -100,17 +102,20 @@ Every component is tested for:
 | 8 racing suspensions → exactly one wins | concurrency | ✅ `test_duplicate_create_under_concurrency_yields_one_winner` |
 | Enforcement order and hiding from unentitled callers | security | ✅ `TestCheckOrder` |
 | Other consumers unaffected | isolation | ✅ `TestSuspendingAnotherConsumerDoesNotAffectThisOne` |
-| Takes effect at the gateway within one poll | integration | 🟡 009 §2 |
+| Alias, route, consumer and global suspensions take effect within one poll; others unaffected; resume works | integration | ✅ `it/test_2_governance.py` |
+| Route update serves a new version (`@v2`); audit and System API show the activity | integration | ✅ `it/test_route_update_creates_a_new_version`, `test_audit_and_system_views` |
 
 ### Mock provider
 
 73 tests plus schema edge cases: reply shapes, validation, faults, rate limits, settings, and Anthropic SDK fidelity (`services/mock-provider/tests/`).
 
-## 4. Proposed: integration and performance suites (decision needed)
+## 4. Integration (built) and performance (next) suites — ADR-0028
 
-**Integration (`tests/integration/`, pytest):** start the real stack, then automate every 🟡 row above:
-kill switch timing, key revocation, Control Tower outage and recovery (N5), database outage, wrong
-signing key, the OpenAI SDK tool loop, and provider failures through the gateway.
+**Integration (`tests/integration/`, pytest, built):** runs against the real Docker Compose stack with
+short timings (`docker-compose.integration.yml`: 2 s poll, 12 s staleness, 3 s provider timeout). Each run
+creates its own catalog through the Control Tower API, so it can run again on the same stack. Results of the
+first run: kill switch effective in about 1 s; fail-closed 11.9 s after the Control Tower stopped (limit 12 s);
+recovery 2 s after it restarted.
 
 **Performance (`tests/perf/`):**
 - **N1 gateway overhead:** the gateway reports its own time and the provider's in a `Server-Timing`

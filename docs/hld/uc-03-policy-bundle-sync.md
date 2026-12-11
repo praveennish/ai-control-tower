@@ -16,7 +16,7 @@ is not. **Actors:** Gateway, Control Tower (system to system), Bank app.
 
 | Section | Content |
 |---|---|
-| Header | `version`, `issued_at`, `expires_at` (= issued_at + max staleness), `profile`, `schema_version` |
+| Header | `kind` (`bundle`), `version`, `issued_at`, `profile`, `schema_version`. No `expires_at`: the gateway measures age from its own receipt time (CN-004, see key design points). |
 | Catalog | approved providers (region, resident flag), models (price, max data class), routes (alias → targets, version) |
 | Identity | consumer key hashes → consumer, team, entitled aliases, quotas |
 | Spend | per paid provider: `spent_today`, `cap`, `day` (Asia/Dubai) |

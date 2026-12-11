@@ -69,7 +69,7 @@ effect within 15 s (UC-6).
 | T13 | Audit events are written in the same transaction as the change | No change without its audit record. Hash-chaining comes in M2 (F1). |
 | T14 | Control Tower API errors use FastAPI's standard format (`detail`; 422 for validation) | It's an internal API (ADR-0011); the consumer API keeps its own error envelope |
 
-## 4. Open question
+## 4. Question resolved — CN-004 (**Agreed** 2026-12-11)
 
 **Q1. `expires_at` in the bundle header.** UC-3 lists `expires_at` (= issued_at + max staleness) in the
 bundle header. I left it out, because the gateway measures age from **its own receipt time** (T4, and UC-3's
@@ -77,6 +77,9 @@ own clock-skew rule). A Control Tower–computed expiry would invite exactly the
 UC-3 rejects, and the Control Tower doesn't know each gateway's staleness setting.
 **Recommendation:** remove `expires_at` from UC-3 through a small change note (CN-004). The `Spend` section
 and quotas arrive with step 5, as planned.
+
+**Decision (owner, 2026-12-11): "Yes".** CN-004 was applied to the UC-3 bundle-contents table. No code
+change was needed: the bundle never contained `expires_at`.
 
 ## 5. Learning
 

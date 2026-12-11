@@ -1,0 +1,32 @@
+# Overrides for the integration suite (tests/integration, ADR-0028). Use with the main file:
+#   docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.integration.yml up --build -d
+# Short poll and staleness limits make outage tests finish in seconds instead of minutes.
+services:
+  gateway:
+    environment:
+      GATEWAY_BUNDLE_REFRESH: 2s
+      POLICY_MAX_STALENESS: 12s
+      GATEWAY_PROVIDER_TIMEOUT: 3s
+
+  # A second gateway that trusts the wrong signing key (32 zero bytes, a public value, not a secret).
+  # It must never become ready or serve traffic.
+  gateway-wrong-key:
+    build:
+      context: ../../gateway
+    environment:
+      GATEWAY_PORT: "8080"
+      GATEWAY_ID: gateway-wrong-key
+      GATEWAY_CT_URL: http://control-tower:8000
+      GATEWAY_CT_TOKEN: ${CT_GATEWAY_TOKEN:?run make dev-secrets}
+      GATEWAY_BUNDLE_PUBLIC_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      GATEWAY_BUNDLE_REFRESH: 2s
+      MOCK_PROVIDER_API_KEY: dev-mock-key
+    depends_on:
+      - control-tower
+    ports:
+      - "8081:8080"
+
+  mock-provider:
+    environment:
+      MOCK_LATENCY_MS: "0"
+      MOCK_LATENCY_JITTER_MS: "0"

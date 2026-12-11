@@ -1,6 +1,6 @@
 # Developer entry points. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down seed dev-secrets coverage fuzz
+.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down seed dev-secrets coverage fuzz integration
 
 REDOCLY := REDOCLY_TELEMETRY=off npx --yes @redocly/cli@2.84.0
 
@@ -32,7 +32,7 @@ lint-go: ## gofmt + go vet
 	cd gateway && test -z "$$(gofmt -l .)" && go vet ./...
 
 lint-py: ## ruff + mypy strict
-	uv run ruff check . && uv run ruff format --check . && uv run mypy services/*/src services/*/tests
+	uv run ruff check . && uv run ruff format --check . && uv run mypy services/*/src services/*/tests && uv run mypy tests/integration
 
 api-lint: ## Lint the public OpenAPI contract (Redocly, examples validated against schemas)
 	$(REDOCLY) lint --config redocly.yaml api/openapi/consumer-v1.yaml
@@ -53,6 +53,12 @@ dev-secrets: ## Create deploy/compose/.env with a new signing key and tokens (gi
 
 up: ## Start the local stack (dev profile); needs make dev-secrets once
 	$(COMPOSE) up --build -d
+
+COMPOSE_IT := $(COMPOSE) -f deploy/compose/docker-compose.integration.yml
+
+integration: ## Start the stack with test settings and run the integration suite (ADR-0028)
+	$(COMPOSE_IT) up --build -d
+	set -a && . deploy/compose/.env && set +a && uv run pytest tests/integration -v -W error -s
 
 seed: ## Load the synthetic demo catalog and print demo consumer keys (once)
 	$(COMPOSE) exec control-tower python -m act_control_tower seed-demo
