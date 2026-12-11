@@ -1,6 +1,7 @@
-# Local development stack (profile: dev). Scaffold version: application services only.
-# Milestone 1 adds PostgreSQL, Caddy and the observability stack (OTel Collector, Tempo, Loki,
-# Prometheus, Grafana) as described in docs/hld/README.md.
+# Local development stack (profile: dev).
+# First run: `make dev-secrets` (writes deploy/compose/.env, git-ignored), then `make up` and `make seed`.
+# Milestone 1 adds Caddy and the observability stack (OTel Collector, Tempo, Loki, Prometheus,
+# Grafana) as described in docs/hld/README.md.
 name: act
 
 services:
@@ -9,13 +10,14 @@ services:
       context: ../../gateway
     environment:
       GATEWAY_PORT: "8080"
-      # Dev stand-in for the signed bundle until the Control Tower serves it (M1 step 4).
-      GATEWAY_BUNDLE_FILE: /etc/act/bundle.json
+      GATEWAY_ID: gateway-1
+      GATEWAY_CT_URL: http://control-tower:8000
+      GATEWAY_CT_TOKEN: ${CT_GATEWAY_TOKEN:?run make dev-secrets}
+      GATEWAY_BUNDLE_PUBLIC_KEY: ${GATEWAY_BUNDLE_PUBLIC_KEY:?run make dev-secrets}
       # Dev-only, not a secret: the mock accepts any key. Real keys come from SSM (step 7).
       MOCK_PROVIDER_API_KEY: dev-mock-key
-    volumes:
-      - ./dev-bundle.json:/etc/act/bundle.json:ro
     depends_on:
+      - control-tower
       - mock-provider
     ports:
       - "8080:8080"
@@ -24,8 +26,32 @@ services:
     build:
       context: ../..
       dockerfile: services/control-tower/Dockerfile
+    environment:
+      ACT_PROFILE: dev
+      DATABASE_URL: postgresql+psycopg://act:${POSTGRES_PASSWORD:?run make dev-secrets}@db:5432/act
+      CT_SIGNING_KEY: ${CT_SIGNING_KEY:?run make dev-secrets}
+      CT_ADMIN_TOKEN: ${CT_ADMIN_TOKEN:?run make dev-secrets}
+      CT_GATEWAY_TOKEN: ${CT_GATEWAY_TOKEN:?run make dev-secrets}
+      MOCK_PROVIDER_URL: http://mock-provider:8002
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "8000:8000"
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: act
+      POSTGRES_DB: act
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make dev-secrets}
+    volumes:
+      - act-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U act -d act"]
+      interval: 2s
+      retries: 30
+    # No published port: only the Control Tower talks to the database.
 
   ui:
     build:
@@ -45,3 +71,6 @@ services:
       MOCK_LATENCY_MS: "300"
       MOCK_LATENCY_JITTER_MS: "200"
       MOCK_ERROR_RATE: "0"
+
+volumes:
+  act-db:

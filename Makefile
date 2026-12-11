@@ -1,6 +1,6 @@
 # Developer entry points. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down
+.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down seed dev-secrets
 
 REDOCLY := REDOCLY_TELEMETRY=off npx --yes @redocly/cli@2.84.0
 
@@ -36,8 +36,18 @@ fmt: ## Format Go and Python code
 diagrams: ## Render Mermaid diagrams to SVG and PNG
 	cd tools/diagrams && npm ci && node render.cjs
 
-up: ## Start the local stack (dev profile)
-	docker compose -f deploy/compose/docker-compose.yml up --build -d
+COMPOSE := docker compose -f deploy/compose/docker-compose.yml
+
+dev-secrets: ## Create deploy/compose/.env with a new signing key and tokens (git-ignored)
+	@test ! -f deploy/compose/.env || (echo "deploy/compose/.env exists; delete it first to rotate" && exit 1)
+	uv run python -m act_control_tower dev-secrets > deploy/compose/.env
+	@echo "Wrote deploy/compose/.env"
+
+up: ## Start the local stack (dev profile); needs make dev-secrets once
+	$(COMPOSE) up --build -d
+
+seed: ## Load the synthetic demo catalog and print demo consumer keys (once)
+	$(COMPOSE) exec control-tower python -m act_control_tower seed-demo
 
 down: ## Stop the local stack
-	docker compose -f deploy/compose/docker-compose.yml down
+	$(COMPOSE) down

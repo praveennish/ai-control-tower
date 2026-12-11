@@ -26,7 +26,7 @@ The AI Gateway now governs real requests end to end:
 - **Headers** `X-Request-Id` (a ULID), `X-ACT-Route`, `X-ACT-Profile` and `X-ACT-Policy-Version`.
 - **One access-log line per request** (JSON to stdout). It never contains prompt or response text (C7).
 - **`/readyz`** is ready only with a fresh bundle. **`/v1/models`** lists only entitled, unsuspended aliases.
-- **Policy bundle stand-in:** a local JSON file ([`deploy/compose/dev-bundle.json`](../../deploy/compose/dev-bundle.json)),
+- **Policy bundle stand-in:** a local JSON file (`deploy/compose/dev-bundle.json`, removed in step 4 when signed bundles arrived, see [009](009-control-tower-service.md)),
   re-read every 15 s. Step 4 replaces it with the Control Tower's signed bundle. The Store and the
   checks stay the same.
 

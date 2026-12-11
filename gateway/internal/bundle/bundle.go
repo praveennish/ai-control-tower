@@ -2,9 +2,8 @@
 // calling the Control Tower (ADR-0006). It owns the staleness clock behind D-001: a bundle older than
 // the maximum staleness is treated as no bundle at all, and traffic is refused.
 //
-// Milestone 1, step 3: the bundle is read from a local JSON file (a stand-in). Step 4 replaces the
-// source with the Control Tower's signed bundle API (Ed25519, If-None-Match); the types and the
-// Store stay the same.
+// Bundles arrive signed (Ed25519) from the Control Tower (signed.go, http.go). Only verified bundles
+// reach the Store.
 package bundle
 
 import (
@@ -34,6 +33,7 @@ var keyHashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 //
 // GO: the `json:"..."` tags name the JSON fields, like pydantic field aliases.
 type Bundle struct {
+	Kind          string              `json:"kind"`
 	SchemaVersion int                 `json:"schema_version"`
 	Version       string              `json:"version"`
 	IssuedAt      time.Time           `json:"issued_at"`
@@ -101,6 +101,9 @@ func (b *Bundle) Validate() error {
 	var errs []error
 	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 
+	if b.Kind != "bundle" {
+		add("kind %q is not \"bundle\"", b.Kind)
+	}
 	if b.SchemaVersion != 1 {
 		add("schema_version %d is not supported (want 1)", b.SchemaVersion)
 	}

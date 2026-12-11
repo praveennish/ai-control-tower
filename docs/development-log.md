@@ -50,6 +50,8 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | **Phase 5, step 2: mock provider** | A service that answers like the Anthropic Messages API, with text and tool-use replies, real error shapes, and faults on demand (latency, 500/529, rate limits, `[mock:...]` directives). 73 tests, including tests with the official Anthropic SDK. Found 2 API rules that clash with the contract (F1, F2). | The gateway can be built and failure demos rehearsed at zero model cost | [007](discussions/007-mock-provider.md), [service](../services/mock-provider/README.md) |
 | **CN-002** approved | F1 and F2 accepted: if a route's model can't honour `temperature`, `top_p` or a forced `tool_choice`, the gateway returns `400 invalid_request` and never silently drops the parameter. Routes gain capability flags. Applied to 002, UC-1, the contract and the check-order diagram. A **decision log** now indexes every decision. | Clients are never misled about what a parameter did; the gateway design is settled before step 3 | [007 §3](discussions/007-mock-provider.md), [ADR-0027](adr/0027-reject-parameters-a-routes-model-cannot-honour.md), [decision log](decision-log.md) |
 | **Phase 5, step 3: gateway core** | The Go AI Gateway now governs real requests: bundle freshness (D-001), API keys, the kill switch, strict contract validation, entitlement, route limits (ADR-0027), and translation to and from Anthropic including tool calls. Tested with 120 test cases, the official OpenAI SDK against the real mock, and a live fail-closed test (503 after the staleness limit, recovery in one refresh). | The core of the product works end to end at zero model cost | [008](discussions/008-gateway-core.md), [gateway](../gateway/README.md) |
+| **CN-003** approved | `X-ACT-Route` is `alias@vN`; UC-1 example corrected | Callers stay provider-neutral | [008 §4](discussions/008-gateway-core.md) |
+| **Phase 5, step 4: Control Tower** | Catalog with owners and approvals, versioned routes, consumer keys (hash only), kill switch, audit log, System API, and **Ed25519-signed bundles** with signed `304` heartbeats. The gateway now trusts only verified bundles, and rejects replays. Live: alias suspended in 2.1 s, key revoked in 2.6 s, fail-closed 18 s into a Control Tower outage (20 s limit), recovery in 1 s, wrong signing key never served. | The Control Tower and the gateway now work together as designed in D-001 and UC-3 | [009](discussions/009-control-tower-service.md), [service](../services/control-tower/README.md) |
 
 ---
 
@@ -60,8 +62,8 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | 1 | Consumer OpenAPI contract | **Done** (2026-12-11) |
 | 2 | Mock provider (Anthropic Messages subset, configurable faults) | **Done** (2026-12-11) |
 | 3 | Gateway core: auth, routing, Anthropic adapter, error mapping | **Done** (2026-12-11) |
-| 4 | Control Tower: catalog, consumer keys, signed bundle, suspensions | Next |
-| 5 | Spend cap (reservation and settlement) | Planned |
+| 4 | Control Tower: catalog, consumer keys, signed bundle, suspensions | **Done** (2026-12-11) |
+| 5 | Spend cap (reservation and settlement) | Next |
 | 6 | Telemetry: OTel traces, metrics, logs, Grafana dashboards | Planned |
 | 7 | Terraform and the first cloud run (only after cost approval) | Planned |
 

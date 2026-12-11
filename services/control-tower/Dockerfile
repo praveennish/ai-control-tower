@@ -13,4 +13,5 @@ COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000
-CMD ["uvicorn", "act_control_tower.app:app", "--host", "0.0.0.0", "--port", "8000"]
+# Apply database migrations, then serve. Settings and secrets come from the environment (ADR-0022).
+CMD ["sh", "-c", "python -m act_control_tower migrate && exec uvicorn act_control_tower.app:create_app --factory --host 0.0.0.0 --port 8000"]

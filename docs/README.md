@@ -17,6 +17,7 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | 7 | [Consumer API contract](../api/openapi/consumer-v1.yaml) and [notes](discussions/006-consumer-contract.md) | The first Milestone 1 build step |
 | 7b | [Mock provider](discussions/007-mock-provider.md) and [service README](../services/mock-provider/README.md) | The second build step: a free, fault-injecting stand-in for the LLM API |
 | 7c | [Gateway core](discussions/008-gateway-core.md) and [gateway README](../gateway/README.md) | The third build step: the AI Gateway governing real requests end to end |
+| 7d | [Control Tower service](discussions/009-control-tower-service.md) and [service README](../services/control-tower/README.md) | The fourth build step: catalog, keys, kill switch, audit, and signed policy bundles |
 | 8 | [IBM four-layer alignment](discussions/005-ibm-control-tower-alignment.md) | How the design maps onto the industry reference model |
 | 9 | [Learning path and reading list](learning/reading-list.md) | What to read to build and explain this |
 
@@ -41,4 +42,4 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | 2. APIs | Frozen v1.1 |
 | 3. HLD (UC-0 to UC-6) | Frozen |
 | 4. Scaffold and ADRs | Done (27 ADRs) |
-| 5. Build Milestone 1 | **In progress**: steps 1–3 of 7 done (consumer API contract, mock provider, gateway core) |
+| 5. Build Milestone 1 | **In progress**: steps 1–4 of 7 done (consumer API contract, mock provider, gateway core, Control Tower) |

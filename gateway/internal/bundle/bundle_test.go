@@ -2,10 +2,9 @@ package bundle
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +14,7 @@ var t0 = time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC)
 
 func validBundle() *Bundle {
 	return &Bundle{
+		Kind:          "bundle",
 		SchemaVersion: 1,
 		Version:       "v1",
 		IssuedAt:      t0,
@@ -45,6 +45,7 @@ func TestValidateRejectsBrokenBundles(t *testing.T) {
 		break_ func(b *Bundle)
 		want   string
 	}{
+		{"kind", func(b *Bundle) { b.Kind = "heartbeat" }, "kind"},
 		{"schema version", func(b *Bundle) { b.SchemaVersion = 2 }, "schema_version"},
 		{"profile", func(b *Bundle) { b.Profile = "prod" }, "profile"},
 		{"provider type", func(b *Bundle) { b.Providers["mock"] = Provider{Type: "openai", BaseURL: "x", SecretRef: "y"} }, "not supported"},
@@ -92,6 +93,55 @@ func TestStoreFreshnessFollowsD001(t *testing.T) {
 	}
 }
 
+func TestAgeIsMeasuredFromReceiptNotFromTheControlTowersClock(t *testing.T) {
+	now := t0
+	st := NewStore(5*time.Minute, func() time.Time { return now })
+	b := validBundle()
+	b.IssuedAt = t0.Add(-time.Hour) // the Control Tower's clock is an hour behind
+	if err := st.Install(b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Current(); err != nil {
+		t.Fatalf("clock skew must not make a just-received bundle stale: %v", err)
+	}
+}
+
+func TestHeartbeatRenewsFreshness(t *testing.T) {
+	now := t0
+	st := NewStore(5*time.Minute, func() time.Time { return now })
+	if err := st.Install(validBundle()); err != nil {
+		t.Fatal(err)
+	}
+	now = t0.Add(4 * time.Minute)
+	if err := st.Touch(&Heartbeat{Kind: "heartbeat", Version: "v1", IssuedAt: t0.Add(4 * time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	now = t0.Add(8 * time.Minute)
+	if _, err := st.Current(); err != nil {
+		t.Fatalf("4 minutes after a heartbeat: got %v, want fresh", err)
+	}
+}
+
+func TestReplaysAndMismatchesAreRejected(t *testing.T) {
+	st := NewStore(5*time.Minute, func() time.Time { return t0 })
+	if err := st.Touch(&Heartbeat{Version: "v1", IssuedAt: t0}); err == nil {
+		t.Fatal("heartbeat accepted before any bundle")
+	}
+	if err := st.Install(validBundle()); err != nil {
+		t.Fatal(err)
+	}
+	replay := validBundle()
+	if err := st.Install(replay); err == nil || !strings.Contains(err.Error(), "replay") {
+		t.Fatalf("same issued_at again: got %v, want a replay rejection", err)
+	}
+	if err := st.Touch(&Heartbeat{Version: "v1", IssuedAt: t0}); err == nil {
+		t.Fatal("heartbeat with an old issued_at accepted")
+	}
+	if err := st.Touch(&Heartbeat{Version: "v9", IssuedAt: t0.Add(time.Minute)}); err == nil {
+		t.Fatal("heartbeat for another version accepted")
+	}
+}
+
 func TestInvalidBundleKeepsThePreviousOne(t *testing.T) {
 	st := NewStore(5*time.Minute, func() time.Time { return t0 })
 	if err := st.Install(validBundle()); err != nil {
@@ -99,12 +149,13 @@ func TestInvalidBundleKeepsThePreviousOne(t *testing.T) {
 	}
 	broken := validBundle()
 	broken.Version = "v2"
+	broken.IssuedAt = t0.Add(time.Minute)
 	broken.Profile = "nope"
 	if err := st.Install(broken); err == nil {
 		t.Fatal("broken bundle was installed")
 	}
 	snap, err := st.Current()
-	if err != nil || snap.Bundle.Version != "v1" {
+	if err != nil || snap.Bundle.Version != "v1" || st.Version() != "v1" {
 		t.Fatalf("got %v %v, want v1 still installed", snap, err)
 	}
 }
@@ -125,49 +176,56 @@ func TestSnapshotLookups(t *testing.T) {
 	}
 }
 
-type failingSource struct{}
+// scriptedSource returns prepared updates, one per poll.
+type scriptedSource struct {
+	updates  []Update
+	errs     []error
+	versions []string
+}
 
-func (failingSource) Fetch(context.Context) (*Bundle, error) { return nil, os.ErrNotExist }
+func (s *scriptedSource) Poll(_ context.Context, current string) (Update, error) {
+	s.versions = append(s.versions, current)
+	u, err := s.updates[0], s.errs[0]
+	s.updates, s.errs = s.updates[1:], s.errs[1:]
+	return u, err
+}
 
-func TestFileSourceAndRefresh(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "bundle.json")
-	content := `{"schema_version":1,"version":"dev-1","profile":"dev","providers":{},"routes":[],"consumers":[],"suspensions":[]}`
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
+func TestRefreshAppliesUpdatesAndKeepsTheLastGoodBundle(t *testing.T) {
 	now := t0
-	clock := func() time.Time { return now }
-	st := NewStore(5*time.Minute, clock)
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-
-	st.refresh(context.Background(), FileSource{Path: path, Now: clock}, log)
-	snap, err := st.Current()
-	if err != nil || !snap.Bundle.IssuedAt.Equal(t0) {
-		t.Fatalf("file bundle: got %v %v, want issued_at stamped at read time", snap, err)
+	st := NewStore(5*time.Minute, func() time.Time { return now })
+	var logs strings.Builder
+	log := slog.New(slog.NewJSONHandler(&logs, nil))
+	src := &scriptedSource{
+		updates: []Update{{Bundle: validBundle()}, {Heartbeat: &Heartbeat{Kind: "heartbeat", Version: "v1", IssuedAt: t0.Add(time.Minute)}}, {}, {}},
+		errs:    []error{nil, nil, errors.New("connection refused"), &SignatureError{Reason: "bad"}},
 	}
-
-	// The source fails from now on: the last good bundle stays until it is too old.
+	st.refresh(context.Background(), src, log)
 	now = t0.Add(4 * time.Minute)
-	st.refresh(context.Background(), failingSource{}, log)
-	if _, err := st.Current(); err != nil {
-		t.Fatalf("within staleness after a failed refresh: got %v", err)
-	}
+	st.refresh(context.Background(), src, log) // heartbeat at minute 4
 	now = t0.Add(6 * time.Minute)
+	st.refresh(context.Background(), src, log) // Control Tower down
+	st.refresh(context.Background(), src, log) // forged bundle
+	if _, err := st.Current(); err != nil {
+		t.Fatalf("2 minutes after the heartbeat: got %v", err)
+	}
+	if src.versions[0] != "" || src.versions[1] != "v1" {
+		t.Fatalf("If-None-Match versions: got %v", src.versions)
+	}
+	for _, want := range []string{"bundle.installed", "bundle.refresh_failed", "security.bundle_signature_invalid"} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("log misses %s", want)
+		}
+	}
+	now = t0.Add(10 * time.Minute)
 	if _, err := st.Current(); err != ErrStale {
-		t.Fatalf("after staleness: got %v, want ErrStale", err)
+		t.Fatalf("6 minutes after the last proof: got %v, want ErrStale", err)
 	}
 }
 
-func TestFileSourceRejectsUnknownFields(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "bundle.json")
-	if err := os.WriteFile(path, []byte(`{"schema_version":1,"surprise":true}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := (FileSource{Path: path, Now: time.Now}).Fetch(context.Background()); err == nil ||
-		!strings.Contains(err.Error(), "surprise") {
-		t.Fatalf("got %v, want an unknown-field error", err)
-	}
+type failingSource struct{}
+
+func (failingSource) Poll(context.Context, string) (Update, error) {
+	return Update{}, errors.New("down")
 }
 
 func TestRunStopsWhenContextIsCancelled(t *testing.T) {

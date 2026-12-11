@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"time"
 )
@@ -12,15 +13,19 @@ import (
 // Config holds the gateway settings.
 type Config struct {
 	Port            int           // GATEWAY_PORT
-	BundleFile      string        // GATEWAY_BUNDLE_FILE: dev stand-in until step 4
+	ControlTowerURL string        // GATEWAY_CT_URL: where signed bundles come from (UC-3)
+	ControlTowerTok string        // GATEWAY_CT_TOKEN: gateway service token (ADR-0008)
+	BundlePublicKey string        // GATEWAY_BUNDLE_PUBLIC_KEY: base64 Ed25519 key that signs bundles
+	GatewayID       string        // GATEWAY_ID: shown in the Control Tower's System API
 	BundleRefresh   time.Duration // GATEWAY_BUNDLE_REFRESH: poll interval (UC-3)
 	MaxStaleness    time.Duration // POLICY_MAX_STALENESS: D-001
 	ProviderTimeout time.Duration // GATEWAY_PROVIDER_TIMEOUT: then 504 upstream_timeout
 	MaxBodyBytes    int64         // GATEWAY_MAX_BODY_BYTES
 }
 
-// Load reads the configuration. getenv is os.Getenv in production and a map lookup in tests.
-func Load(getenv func(string) string) (*Config, error) {
+// Load reads the configuration. getenv is os.Getenv in production and a map lookup in tests;
+// hostname is the default gateway ID.
+func Load(getenv func(string) string, hostname string) (*Config, error) {
 	var errs []error
 	str := func(key, def string) string {
 		if v := getenv(key); v != "" {
@@ -45,14 +50,25 @@ func Load(getenv func(string) string) (*Config, error) {
 
 	cfg := &Config{
 		Port:            int(num("GATEWAY_PORT", "8080")),
-		BundleFile:      getenv("GATEWAY_BUNDLE_FILE"),
+		ControlTowerURL: getenv("GATEWAY_CT_URL"),
+		ControlTowerTok: getenv("GATEWAY_CT_TOKEN"),
+		BundlePublicKey: getenv("GATEWAY_BUNDLE_PUBLIC_KEY"),
+		GatewayID:       str("GATEWAY_ID", hostname),
 		BundleRefresh:   dur("GATEWAY_BUNDLE_REFRESH", "15s"),
 		MaxStaleness:    dur("POLICY_MAX_STALENESS", "5m"),
 		ProviderTimeout: dur("GATEWAY_PROVIDER_TIMEOUT", "60s"),
 		MaxBodyBytes:    num("GATEWAY_MAX_BODY_BYTES", "1048576"),
 	}
-	if cfg.BundleFile == "" {
-		errs = append(errs, errors.New("GATEWAY_BUNDLE_FILE is required until the Control Tower serves bundles (step 4)"))
+	for name, value := range map[string]string{
+		"GATEWAY_CT_URL": cfg.ControlTowerURL, "GATEWAY_CT_TOKEN": cfg.ControlTowerTok,
+		"GATEWAY_BUNDLE_PUBLIC_KEY": cfg.BundlePublicKey,
+	} {
+		if value == "" {
+			errs = append(errs, fmt.Errorf("%s is required", name))
+		}
+	}
+	if u, err := url.Parse(cfg.ControlTowerURL); cfg.ControlTowerURL != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "") {
+		errs = append(errs, errors.New("GATEWAY_CT_URL must be an http(s) URL"))
 	}
 	if cfg.Port > 65535 {
 		errs = append(errs, errors.New("GATEWAY_PORT must be at most 65535"))

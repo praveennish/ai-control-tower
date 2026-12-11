@@ -1,8 +1,8 @@
 // Command gateway is the AI Gateway: the runtime control plane that enforces the policy bundle on
 // every model call (ADR-0026).
 //
-// Milestone 1, step 3: consumer API, policy checks and the Anthropic adapter. The policy bundle
-// comes from a local file until the Control Tower serves signed bundles (step 4).
+// It polls the Control Tower for the Ed25519-signed policy bundle (UC-3) and governs every request
+// from it in memory (D-001).
 //
 // Go notes for Python developers are marked "GO:" throughout this file.
 package main
@@ -45,7 +45,12 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
-	cfg, err := config.Load(os.Getenv)
+	host, _ := os.Hostname()
+	cfg, err := config.Load(os.Getenv, host)
+	if err != nil {
+		return fmt.Errorf("invalid configuration: %w", err)
+	}
+	verifier, err := bundle.NewVerifier(cfg.BundlePublicKey)
 	if err != nil {
 		return fmt.Errorf("invalid configuration: %w", err)
 	}
@@ -57,9 +62,18 @@ func run(logger *slog.Logger) error {
 	defer stop() // GO: defer runs when run returns, like a finally block.
 
 	store := bundle.NewStore(cfg.MaxStaleness, time.Now)
+	source := &bundle.HTTPSource{
+		BaseURL:   cfg.ControlTowerURL,
+		Token:     cfg.ControlTowerTok,
+		GatewayID: cfg.GatewayID,
+		Verifier:  verifier,
+		Client:    &http.Client{Timeout: 10 * time.Second},
+	}
 	// GO: "go f()" starts f in a goroutine, a lightweight concurrent function. The refresher polls
 	// for a new bundle every interval until ctx is cancelled.
-	go store.Run(ctx, bundle.FileSource{Path: cfg.BundleFile, Now: time.Now}, cfg.BundleRefresh, logger)
+	go store.Run(ctx, source, cfg.BundleRefresh, logger)
+	logger.Info("policy source configured", "event", "bundle.source", "control_tower", cfg.ControlTowerURL,
+		"key_id", verifier.KeyID(), "gateway_id", cfg.GatewayID)
 
 	handler := &httpapi.Handler{
 		Store:           store,

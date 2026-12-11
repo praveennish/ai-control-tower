@@ -43,6 +43,19 @@ jobs:
   python:
     name: services (Python)
     runs-on: ubuntu-latest
+    # Control Tower tests run against real PostgreSQL, with the schema built by the migrations.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: act
+          POSTGRES_DB: act_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U act -d act_test" --health-interval 2s --health-retries 30
+    env:
+      ACT_TEST_DATABASE_URL: postgresql+psycopg://act@127.0.0.1:5432/act_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

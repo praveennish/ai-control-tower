@@ -1,0 +1,24 @@
+sequenceDiagram
+  autonumber
+  participant OP as Operator (UI or script)
+  participant CT as Control Tower
+  participant DB as PostgreSQL
+  participant GW as AI Gateway
+
+  OP->>CT: POST /api/v1/suspensions (admin token, X-Acting-User)
+  CT->>DB: insert suspension + audit event, catalog version 6 → 7 (one transaction)
+  CT-->>OP: 201 sus_…
+
+  loop every 15 s
+    GW->>CT: GET /api/v1/gateway/bundle (gateway token, If-None-Match: "6")
+    alt catalog changed
+      CT->>DB: read approved assets, active keys, suspensions (one snapshot)
+      CT-->>GW: 200 {format, key_id, payload (base64 canonical JSON), signature}
+      GW->>GW: verify Ed25519 · kind = bundle · issued_at newer · validate · swap pointer
+    else unchanged
+      CT-->>GW: 304 + X-ACT-Heartbeat + signature (headers, no body)
+      GW->>GW: verify · same version · issued_at newer → freshness renewed
+    end
+  end
+
+  Note over CT,GW: Age = time since the last verified bundle or heartbeat (gateway's own clock).<br/>Over 5 min → 503 governance_unavailable (D-001).<br/>Bad signature → keep the last good bundle and log a security event.

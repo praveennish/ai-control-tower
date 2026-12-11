@@ -61,7 +61,7 @@ func newEnv(t *testing.T, edit func(b *bundle.Bundle)) *env {
 	e.now = &now
 	clock := func() time.Time { return *e.now }
 	e.bundle = &bundle.Bundle{
-		SchemaVersion: 1, Version: "policy-7", IssuedAt: t0, Profile: "dev",
+		Kind: "bundle", SchemaVersion: 1, Version: "policy-7", IssuedAt: t0, Profile: "dev",
 		Providers: map[string]bundle.Provider{"mock": {Type: "mock", BaseURL: "http://mock", SecretRef: "K"}},
 		Routes: []bundle.Route{
 			{ID: "route-standard", Alias: alias, Version: 3, CreatedAt: t0, MaxTokens: 1024, DefaultMaxTokens: 256,

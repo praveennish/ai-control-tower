@@ -25,7 +25,7 @@ branch: claude/tender-turing-1amkjh
 | Category | Enterprise AI platform governance: AI gateway + AI control tower |
 | Reference context | A UAE bank (CBUAE-regulated): data residency, sensitive-data handling, three lines of defence |
 | What it is today | A **reference implementation and working demo**, built in public, milestone by milestone. Not a commercial product. |
-| Current phase | Design complete (requirements, APIs, HLDs and 27 ADRs frozen or accepted); **Milestone 1 build in progress** (steps 1–3 of 7 done: the consumer API contract, the mock provider and the gateway core) |
+| Current phase | Design complete (requirements, APIs, HLDs and 27 ADRs frozen or accepted); **Milestone 1 build in progress** (steps 1–4 of 7 done: the consumer API contract, the mock provider, the gateway core and the Control Tower with signed policy bundles) |
 | Hosting | AWS **me-central-1 (UAE)**, created on demand with Terraform and destroyed after each demo |
 | Licence / source | Public GitHub repository |
 | Data | **Synthetic data only.** No real customer data, ever. |

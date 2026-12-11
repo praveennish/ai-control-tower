@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "AI Control Tower service: catalog, consumer keys, signed policy bundle, usage and spend."
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.14",
+    "cryptography>=44",
     "fastapi>=0.115",
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0",
     "uvicorn[standard]>=0.32",
 ]
 
