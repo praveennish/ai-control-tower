@@ -55,6 +55,13 @@ func PeekModel(body []byte) string {
 
 // DecodeChatRequest decodes and validates a request body against the contract.
 func DecodeChatRequest(body []byte) (*ChatRequest, *RequestError) {
+	// GO: encoding/json happily decodes `null` into an empty struct, so check the shape first.
+	if trimmed := bytes.TrimSpace(body); len(trimmed) > 0 && trimmed[0] != '{' {
+		if json.Valid(trimmed) {
+			return nil, invalid("", "The request body must be a JSON object.")
+		}
+		return nil, invalid("", "The request body is not valid JSON.")
+	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	var req ChatRequest

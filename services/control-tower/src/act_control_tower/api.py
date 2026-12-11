@@ -16,6 +16,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from act_control_tower import __version__
@@ -461,17 +462,23 @@ def suspend(body: SuspensionIn, session: DB, actor: Actor) -> Suspension:
     suspension = Suspension(
         id="sus_" + secrets.token_hex(8), **body.model_dump(), created_by=actor, created_at=utcnow()
     )
-    session.add(suspension)
-    record(
-        session,
-        actor,
-        "suspend",
-        body.asset_kind,
-        body.asset_id,
-        reason=body.reason,
-        suspension_id=suspension.id,
-    )
-    session.commit()
+    try:
+        session.add(suspension)
+        record(
+            session,
+            actor,
+            "suspend",
+            body.asset_kind,
+            body.asset_id,
+            reason=body.reason,
+            suspension_id=suspension.id,
+        )
+        session.commit()
+    except IntegrityError:
+        # Another request suspended the same asset a moment earlier: the partial unique index
+        # allows one active suspension per asset, even when two requests race.
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "already suspended") from None
     return suspension
 
 

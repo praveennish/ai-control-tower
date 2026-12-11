@@ -24,8 +24,17 @@ jobs:
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - name: go vet
         run: go vet ./...
-      - name: go test (race detector)
-        run: go test -race -count=1 ./...
+      - name: go test (race detector) with coverage
+        run: go test -race -count=1 -coverpkg=./... -coverprofile=cover.out ./...
+      - name: coverage gate (N15, at least 80%)
+        run: |
+          total=$(go tool cover -func=cover.out | awk '/^total:/ {sub("%", "", $3); print $3}')
+          echo "Go statement coverage: ${total}%"
+          awk -v t="$total" 'BEGIN { exit (t >= 80) ? 0 : 1 }'
+      - name: fuzz (short run per target)
+        run: |
+          go test -run='^$' -fuzz=FuzzDecodeChatRequest -fuzztime=15s ./internal/openai
+          go test -run='^$' -fuzz=FuzzOpenBundle -fuzztime=15s ./internal/bundle
 
   api:
     name: API contract (OpenAPI)
@@ -69,8 +78,10 @@ jobs:
         run: uv run ruff format --check .
       - name: mypy (strict)
         run: uv run mypy services/*/src services/*/tests
-      - name: pytest
-        run: uv run pytest -q -W error
+      - name: pytest with coverage gate (N15, at least 80%)
+        run: >-
+          uv run pytest -q -W error --cov=act_control_tower --cov=act_mock_provider --cov=act_ui
+          --cov-report=term --cov-fail-under=80
 
   images:
     name: container images (build only)

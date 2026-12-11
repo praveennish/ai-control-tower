@@ -13,10 +13,12 @@ from sqlalchemy import (
     JSON,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
     create_engine,
+    text,
 )
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
@@ -144,6 +146,16 @@ class McpServer(Audited, Base):
 
 class Suspension(Base):
     __tablename__ = "suspensions"
+    # At most one active suspension per asset, enforced by the database even under concurrency.
+    __table_args__ = (
+        Index(
+            "uq_suspensions_active_asset",
+            "asset_kind",
+            "asset_id",
+            unique=True,
+            postgresql_where=text("resumed_at IS NULL"),
+        ),
+    )
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     asset_kind: Mapped[str] = mapped_column(String(16))
     asset_id: Mapped[str] = mapped_column(String(64), default="")

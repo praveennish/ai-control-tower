@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,8 +28,9 @@ const (
 
 var t0 = time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC)
 
-// fakeProvider stands in for a provider adapter.
+// fakeProvider stands in for a provider adapter. It is safe for concurrent use.
 type fakeProvider struct {
+	mu     sync.Mutex
 	result *provider.Result
 	err    error
 	calls  int
@@ -36,6 +38,8 @@ type fakeProvider struct {
 }
 
 func (f *fakeProvider) Complete(_ context.Context, req *provider.Request) (*provider.Result, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls++
 	f.last = req
 	return f.result, f.err

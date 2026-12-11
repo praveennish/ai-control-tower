@@ -1,6 +1,6 @@
 # Developer entry points. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down seed dev-secrets
+.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down seed dev-secrets coverage fuzz
 
 REDOCLY := REDOCLY_TELEMETRY=off npx --yes @redocly/cli@2.84.0
 
@@ -17,6 +17,14 @@ test-go: ## Go tests with the race detector
 
 test-py: ## Python tests
 	uv run pytest -q -W error
+
+coverage: ## Test coverage for Go and Python (gate: 80%, N15)
+	cd gateway && go test -count=1 -coverpkg=./... -coverprofile=cover.out ./... >/dev/null && go tool cover -func=cover.out | tail -1
+	uv run pytest -q -W error --cov=act_control_tower --cov=act_mock_provider --cov=act_ui --cov-report=term-missing:skip-covered --cov-fail-under=80
+
+fuzz: ## Longer fuzz runs before a milestone gate (2 minutes per target)
+	cd gateway && go test -run='^$$' -fuzz=FuzzDecodeChatRequest -fuzztime=2m ./internal/openai
+	cd gateway && go test -run='^$$' -fuzz=FuzzOpenBundle -fuzztime=2m ./internal/bundle
 
 lint: lint-go lint-py api-lint ## Run all linters and type checks
 

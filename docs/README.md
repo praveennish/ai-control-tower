@@ -9,6 +9,7 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 |---|---|---|
 | 1 | [Development log](development-log.md) | The whole journey on one page: what was decided, when, and why |
 | 1b | [Decision log](decision-log.md) | Every decision in one index, and where its options and trade-offs are recorded |
+| 1c | [Test strategy](testing/test-strategy.md) | Test levels, the definition of done, and every scenario with the test that covers it |
 | 2 | [Working agreement](discussions/000-working-agreement.md) | How we work: phase gates, records, cost rules |
 | 3 | [Requirements v1.1](requirements/requirements.md) | What the product must do (FR) and how well (NFR), milestone by milestone |
 | 4 | [API discussion v1.1](discussions/002-apis.md) | Every API: when, why, who calls it, who maintains it |
@@ -31,6 +32,7 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | `adr/` | Architecture Decision Records |
 | `diagrams/` | Mermaid sources (`src/`), SVG (`svg/`, sharp at any zoom) and PNG (`png/`) renders |
 | `learning/` | Reading list and learning schedule |
+| `testing/` | Test strategy and scenario catalogue |
 | `website/` | Product brief for the website builder |
 | `milestone1/` *(created when Milestone 1 is complete)* | A beginner-friendly guide to everything built in Milestone 1 |
 

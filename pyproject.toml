@@ -18,6 +18,7 @@ dev = [
     "ui",
     "mock-provider",
     "anthropic>=2.20",
+    "pytest-cov>=6.0",
     "httpx2>=0.1",
     "mypy>=1.13",
     "pytest>=8.3",
