@@ -1,0 +1,65 @@
+# Development log
+
+The story of AI Control Tower, newest entries at the bottom. Each entry says what happened, why, and
+where to read more. Commits are on the branch `claude/tender-turing-1amkjh`.
+
+## How the work is organised
+
+```text
+Phase 1  Requirements (FR/NFR)  ─┐
+Phase 2  APIs                    │  design: nothing is built until each phase is frozen by the owner
+Phase 3  HLD per use case       ─┘
+Phase 4  Scaffold + ADRs           the empty, tested skeleton and the recorded decisions
+Phase 5  Build, milestone by milestone, one component at a time
+```
+
+Any change after a freeze goes through a **change note** (for example CN-001), never a silent edit.
+
+---
+
+## 2026-12-09 — Day 1: from idea to frozen design
+
+| Step | What happened | Why it matters | Read |
+|---|---|---|---|
+| Kick-off | Agreed the way of working. The earlier ResilientGate prototype was kept only as a source of lessons. | The owner decides at every gate; the records are discussions (md), diagrams (PNG/SVG) and ADRs | [000](discussions/000-working-agreement.md) |
+| Requirements v0.1 → v1.0 | About 75 functional requirements in 13 areas, mapped to the 11 accountabilities of the role. Scope cut to **Must** items in **5 milestones**; Should/Could kept in a backlog. | A clear baseline, sized for a demo, with a visible roadmap | [001](discussions/001-requirements.md), [requirements](requirements/requirements.md) |
+| **D-001** | When the Control Tower is down, the gateway keeps serving on its last signed policy for up to 5 minutes, then **fails closed** (`503` + `Retry-After`). The owner rejected "keep serving forever". | "Governed or not served" became principle P2, and the strongest demo moment | [001](discussions/001-requirements.md), [ADR-0007](adr/0007-bounded-staleness-then-fail-closed-d-001.md) |
+| APIs frozen | 9 APIs, each with when, why, who calls it and who maintains it. Consumer API is OpenAI-compatible only. Policy is **pulled and signed**. | One contract for apps; no per-request dependency on the Control Tower | [002](discussions/002-apis.md) |
+| HLD frozen | Container and deployment views, plus one HLD per use case (UC-0 to UC-5) with numbered arrows. Found while drawing: the signed heartbeat on `304`, and spend **reservation**. | Design problems were caught on paper, not in code | [003](discussions/003-hld.md), [HLD](hld/README.md) |
+| Reading list | About 80 links and a 3-week schedule | So the owner can build and explain every part | [reading list](learning/reading-list.md) |
+| Diagram quality fix | The first renders were too small to read. Switched to pure SVG plus 3x PNG with larger fonts. | Diagrams are now readable at any zoom | [ADR-0025](adr/0025-diagrams-as-code-mermaid-rendered-to-svg-and-png.md) |
+| Terraform state | State in S3 with native locking, created by a separate bootstrap stack | Safe, cheap and standard | [ADR-0017](adr/0017-terraform-with-s3-state-and-native-locking.md) |
+| **Scaffold** | Go gateway and three Python services, each with `/healthz` and tests; uv workspace; CI with 6 jobs, all green; 25 ADRs | A working, tested skeleton before any feature code | [004](discussions/004-scaffold-and-adrs.md) |
+
+## 2026-12-10 — Day 2: checking against the industry reference
+
+| Step | What happened | Why it matters | Read |
+|---|---|---|---|
+| Tooling ADRs accepted | ADR-0023 (Python: uv, Ruff, mypy strict, pytest) and ADR-0024 (Go: standard library first, slog, vet, race tests). Phase 4 closed. | | [ADR README](adr/README.md) |
+| IBM alignment | Compared the design with IBM's four-layer AI agent control tower model. The structure matched, but there were 4 agent-specific gaps: agent identity, human approval, kill switch, shadow agents. There was also a naming clash. | An AI-literate panel will use this vocabulary | [005](discussions/005-ibm-control-tower-alignment.md) |
+
+## 2026-12-11 — Day 3: change note, rename, kill switch, first build step
+
+| Step | What happened | Why it matters | Read |
+|---|---|---|---|
+| **CN-001** approved | Agent catalog fields and the **kill switch** (A5) added to M1; agent identity (B13) and **human approval** (B14) added to M2; 4 items added to the backlog. Requirements and APIs became v1.1. | Closes the agent-governance gaps cheaply, before code exists | [005](discussions/005-ibm-control-tower-alignment.md), [requirements](requirements/requirements.md) |
+| **Rename** | "Control plane" became **Control Tower** in code (`services/control-tower`), docs and diagrams. The gateway is now the "runtime control plane". | Matches the reference model, so there's no confusion in interviews | [ADR-0026](adr/0026-adopt-ibm-four-layer-terminology.md) |
+| **UC-6 kill switch** frozen | Suspend a consumer, alias, route or **all traffic**; enforced through the signed bundle within 15 s; audited. Agent suspension comes in M2, route fallback in M3. | A "big red button" with no new path between tower and gateway | [UC-6](hld/uc-06-kill-switch.md) |
+| Website brief | A product brief for the website builder, covering every milestone and backlog item with honest status | The website stays accurate about what's built and what's planned | [brief](website/product-brief.md) |
+| **Phase 5, step 1: consumer API contract** | OpenAPI 3.1 contract for `/v1/chat/completions` (including tool calling) and `/v1/models`. Unknown fields are rejected with `400`. 8 error codes with examples. Lint runs in CI. | Contract-first: the gateway will be built and tested against it | [006](discussions/006-consumer-contract.md), [contract](../api/openapi/consumer-v1.yaml) |
+
+---
+
+## Milestone 1 build plan
+
+| # | Step | Status |
+|---|---|---|
+| 1 | Consumer OpenAPI contract | **Done** (2026-12-11) |
+| 2 | Mock provider (Anthropic Messages subset, configurable faults) | Next |
+| 3 | Gateway core: auth, routing, Anthropic adapter, error mapping | Planned |
+| 4 | Control Tower: catalog, consumer keys, signed bundle, suspensions | Planned |
+| 5 | Spend cap (reservation and settlement) | Planned |
+| 6 | Telemetry: OTel traces, metrics, logs, Grafana dashboards | Planned |
+| 7 | Terraform and the first cloud run (only after cost approval) | Planned |
+
+When Milestone 1 is complete, a beginner-friendly guide goes into `docs/milestone1/` (see the working agreement).

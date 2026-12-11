@@ -1,0 +1,755 @@
+openapi: 3.1.0
+info:
+  title: AI Control Tower — Consumer API
+  version: 1.0.0
+  summary: OpenAI-compatible chat completions through the governed AI Gateway.
+  description: |
+    The only API that bank applications and agents call (ADR-0004). It is a deliberate **subset** of
+    the OpenAI Chat Completions API, so existing SDKs work unchanged, while every call is governed by
+    the signed policy bundle (ADR-0006, D-001).
+
+    **Contract rules**
+    - Contract-first (ADR-0011): this file is written before the gateway handlers, and the gateway is
+      tested against it.
+    - **Unknown request fields are rejected** with `400 invalid_request`. Nothing is silently ignored,
+      so a client never believes a parameter took effect when it did not.
+    - `model` is a **logical alias** (for example `bank-chat-standard`), never a provider model name.
+      The gateway resolves it to a versioned route; the route used is returned in `X-ACT-Route`.
+    - Errors use the OpenAI error envelope with AI Control Tower codes.
+    - Milestone 1 scope: text messages and **tool calling** (agents depend on it); no streaming,
+      no multimodal content.
+  license:
+    name: Proprietary demo; source visible on GitHub
+    url: https://github.com/praveennish/ai-control-tower
+servers:
+  - url: https://{host}
+    description: Demo environment (host is assigned when the stack is created)
+    variables:
+      host:
+        default: demo.example.invalid
+tags:
+  - name: chat
+    description: Chat completions
+  - name: models
+    description: Logical models the caller is entitled to
+security:
+  - consumerKey: []
+
+paths:
+  /v1/chat/completions:
+    post:
+      tags: [chat]
+      operationId: createChatCompletion
+      summary: Create a governed chat completion
+      description: |
+        Check order inside the gateway (UC-1, UC-6), each with its error code:
+        policy bundle fresh (503) → API key (401) → suspensions (403) → body valid against this
+        contract (400) → alias exists, approved and entitled (404) → `max_tokens` within the route
+        maximum (400) → spend-cap reservation (429) → provider call (502/504) → cost settlement → 200.
+        The body is validated only after authentication, so unauthenticated callers cannot probe the
+        schema. No network call is made to the Control Tower on this path.
+      parameters:
+        - $ref: '#/components/parameters/TraceParent'
+        - $ref: '#/components/parameters/DataClassification'
+        - $ref: '#/components/parameters/AgentRunId'
+        - $ref: '#/components/parameters/AgentStepId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCompletionRequest'
+            examples:
+              simple:
+                summary: Minimal request
+                value:
+                  model: bank-chat-standard
+                  messages:
+                    - role: system
+                      content: You are a helpful assistant for bank staff. Use synthetic data only.
+                    - role: user
+                      content: Summarise the key points of our card dispute process in three bullets.
+                  max_tokens: 300
+                  temperature: 0.2
+              tools:
+                summary: Agent request offering one tool
+                value:
+                  model: bank-chat-standard
+                  messages:
+                    - role: user
+                      content: What is the status of dispute case D-1042?
+                  tools:
+                    - type: function
+                      function:
+                        name: get_dispute_status
+                        description: Look up a card dispute case by its ID (synthetic data).
+                        parameters:
+                          type: object
+                          properties:
+                            case_id:
+                              type: string
+                          required: [case_id]
+                  tool_choice: auto
+                  max_tokens: 200
+      responses:
+        '200':
+          description: Completion created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            X-ACT-Route:
+              $ref: '#/components/headers/X-ACT-Route'
+            X-ACT-Profile:
+              $ref: '#/components/headers/X-ACT-Profile'
+            X-ACT-Policy-Version:
+              $ref: '#/components/headers/X-ACT-Policy-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatCompletion'
+              examples:
+                ok:
+                  value:
+                    id: chatcmpl-01JF7Q2Z8K3V5W6X7Y8Z9A0B1C
+                    object: chat.completion
+                    created: 1765440000
+                    model: bank-chat-standard
+                    choices:
+                      - index: 0
+                        message:
+                          role: assistant
+                          content: |-
+                            - Log the dispute within the allowed window.
+                            - Provisional credit may be applied while the case is reviewed.
+                            - The customer is notified of the outcome in writing.
+                        finish_reason: stop
+                    usage:
+                      prompt_tokens: 41
+                      completion_tokens: 38
+                      total_tokens: 79
+                tool_call:
+                  summary: The model asks the agent to call a tool
+                  value:
+                    id: chatcmpl-01JF7Q3A1B2C3D4E5F6G7H8J9K
+                    object: chat.completion
+                    created: 1765440010
+                    model: bank-chat-standard
+                    choices:
+                      - index: 0
+                        message:
+                          role: assistant
+                          content: null
+                          tool_calls:
+                            - id: call_01
+                              type: function
+                              function:
+                                name: get_dispute_status
+                                arguments: '{"case_id":"D-1042"}'
+                        finish_reason: tool_calls
+                    usage:
+                      prompt_tokens: 88
+                      completion_tokens: 19
+                      total_tokens: 107
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/InvalidApiKey'
+        '403':
+          $ref: '#/components/responses/AssetSuspended'
+        '404':
+          $ref: '#/components/responses/ModelNotFound'
+        '429':
+          $ref: '#/components/responses/SpendCapExceeded'
+        '502':
+          $ref: '#/components/responses/UpstreamError'
+        '503':
+          $ref: '#/components/responses/GovernanceUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /v1/models:
+    get:
+      tags: [models]
+      operationId: listModels
+      summary: List the logical models the caller may use
+      description: |
+        Returns only the aliases this consumer is entitled to and that are approved and not suspended
+        in the current policy bundle. Aliases the caller cannot use are not revealed.
+      responses:
+        '200':
+          description: Entitled logical models.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            X-ACT-Profile:
+              $ref: '#/components/headers/X-ACT-Profile'
+            X-ACT-Policy-Version:
+              $ref: '#/components/headers/X-ACT-Policy-Version'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelList'
+              examples:
+                ok:
+                  value:
+                    object: list
+                    data:
+                      - id: bank-chat-standard
+                        object: model
+                        created: 1765353600
+                        owned_by: ai-control-tower
+        '401':
+          $ref: '#/components/responses/InvalidApiKey'
+        '403':
+          $ref: '#/components/responses/AssetSuspended'
+        '503':
+          $ref: '#/components/responses/GovernanceUnavailable'
+
+components:
+  securitySchemes:
+    consumerKey:
+      type: http
+      scheme: bearer
+      description: |
+        Per-consumer API key issued by the Control Tower (UC-2), sent as `Authorization: Bearer act_live_...`.
+        Only its SHA-256 hash is stored. The key is shown once at issue time.
+
+  parameters:
+    TraceParent:
+      name: traceparent
+      in: header
+      required: false
+      description: |
+        W3C Trace Context. When present, the gateway continues the caller's trace so one trace spans
+        app → gateway → provider (E1). When absent, the gateway starts a new trace.
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
+    DataClassification:
+      name: X-Data-Classification
+      in: header
+      required: false
+      description: |
+        Declared data class of the prompt. Recorded from Milestone 1; **enforced from Milestone 2**,
+        where the effective class is the higher of the declared and the detected class (C1, C4).
+        Defaults to `internal` when absent.
+      schema:
+        type: string
+        enum: [public, internal, confidential, restricted]
+    AgentRunId:
+      name: X-Agent-Run-Id
+      in: header
+      required: false
+      description: Correlates all calls of one agent run in traces. Correlation only; never used for identity (B13).
+      schema:
+        type: string
+        maxLength: 128
+        pattern: '^[A-Za-z0-9._:-]+$'
+    AgentStepId:
+      name: X-Agent-Step-Id
+      in: header
+      required: false
+      description: Identifies the step within an agent run, for traces.
+      schema:
+        type: string
+        maxLength: 128
+        pattern: '^[A-Za-z0-9._:-]+$'
+
+  headers:
+    X-Request-Id:
+      description: Unique ID for this request. Quote it in support tickets; it also appears in logs and traces.
+      schema:
+        type: string
+    X-ACT-Route:
+      description: The versioned route the alias resolved to, for example `bank-chat-standard@v3`.
+      schema:
+        type: string
+    X-ACT-Profile:
+      description: Active run profile.
+      schema:
+        type: string
+        enum: [dev, test, demo]
+    X-ACT-Policy-Version:
+      description: Version of the signed policy bundle that governed this request.
+      schema:
+        type: string
+    Retry-After:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    ChatCompletionRequest:
+      type: object
+      additionalProperties: false
+      required: [model, messages]
+      properties:
+        model:
+          type: string
+          description: Logical model alias, for example `bank-chat-standard`.
+          minLength: 1
+          maxLength: 128
+          pattern: '^[a-z0-9][a-z0-9-]*$'
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 256
+          items:
+            $ref: '#/components/schemas/Message'
+        max_tokens:
+          type: integer
+          minimum: 1
+          maximum: 8192
+          description: |
+            Upper bound on generated tokens. If absent, the route's default applies. Values above the
+            route's maximum are rejected with `400`. The spend cap reserves cost against this value
+            before the call (ADR-0018), so a lower value lets more requests run near the cap.
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: |
+            Sampling temperature, **0 to 1**. Narrower than OpenAI's 0 to 2 so it maps one-to-one onto
+            every provider behind the gateway; values above 1 are rejected rather than silently rescaled.
+        top_p:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1
+        stop:
+          description: Up to 4 stop sequences.
+          oneOf:
+            - type: string
+              minLength: 1
+            - type: array
+              minItems: 1
+              maxItems: 4
+              items:
+                type: string
+                minLength: 1
+        n:
+          type: integer
+          const: 1
+          description: Accepted only as `1`, for client compatibility. Multiple choices are not supported.
+        stream:
+          type: boolean
+          const: false
+          description: Accepted only as `false` in Milestone 1. Streaming (SSE) is backlog item B11.
+        user:
+          type: string
+          maxLength: 256
+          description: Optional end-user reference for audit. Must not contain personal data; use a pseudonymous ID.
+        tools:
+          type: array
+          minItems: 1
+          maxItems: 64
+          description: Functions the model may ask the caller to run. Translated to the provider's tool format.
+          items:
+            $ref: '#/components/schemas/Tool'
+        tool_choice:
+          description: |
+            `none`, `auto` (default when tools are given), `required` (the model must call some tool), or a
+            named function. Only valid together with `tools`.
+          oneOf:
+            - type: string
+              enum: [none, auto, required]
+            - $ref: '#/components/schemas/NamedToolChoice'
+        parallel_tool_calls:
+          type: boolean
+          description: Whether the model may request several tool calls in one turn. Default `true`.
+
+    Message:
+      description: One conversation turn. Text only; multimodal content parts are not supported in Milestone 1.
+      oneOf:
+        - $ref: '#/components/schemas/SystemMessage'
+        - $ref: '#/components/schemas/UserMessage'
+        - $ref: '#/components/schemas/AssistantMessage'
+        - $ref: '#/components/schemas/ToolMessage'
+      discriminator:
+        propertyName: role
+        mapping:
+          system: '#/components/schemas/SystemMessage'
+          user: '#/components/schemas/UserMessage'
+          assistant: '#/components/schemas/AssistantMessage'
+          tool: '#/components/schemas/ToolMessage'
+
+    SystemMessage:
+      type: object
+      additionalProperties: false
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          const: system
+        content:
+          type: string
+          minLength: 1
+
+    UserMessage:
+      type: object
+      additionalProperties: false
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          const: user
+        content:
+          type: string
+          minLength: 1
+
+    AssistantMessage:
+      type: object
+      additionalProperties: false
+      required: [role]
+      description: A previous model turn. Has text content, tool calls, or both.
+      anyOf:
+        - required: [content]
+          properties:
+            content:
+              type: [string, 'null']
+        - required: [tool_calls]
+          properties:
+            tool_calls:
+              type: array
+              minItems: 1
+      properties:
+        role:
+          type: string
+          const: assistant
+        content:
+          type: [string, 'null']
+        tool_calls:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ToolCall'
+
+    ToolMessage:
+      type: object
+      additionalProperties: false
+      required: [role, tool_call_id, content]
+      description: The result of a tool call the caller ran, sent back to the model.
+      properties:
+        role:
+          type: string
+          const: tool
+        tool_call_id:
+          type: string
+          minLength: 1
+        content:
+          type: string
+
+    Tool:
+      type: object
+      additionalProperties: false
+      required: [type, function]
+      properties:
+        type:
+          type: string
+          const: function
+        function:
+          type: object
+          additionalProperties: false
+          required: [name]
+          properties:
+            name:
+              type: string
+              pattern: '^[A-Za-z0-9_-]{1,64}$'
+            description:
+              type: string
+              maxLength: 1024
+            parameters:
+              type: object
+              description: JSON Schema of the function's arguments.
+
+    NamedToolChoice:
+      type: object
+      additionalProperties: false
+      required: [type, function]
+      properties:
+        type:
+          type: string
+          const: function
+        function:
+          type: object
+          additionalProperties: false
+          required: [name]
+          properties:
+            name:
+              type: string
+              pattern: '^[A-Za-z0-9_-]{1,64}$'
+
+    ToolCall:
+      type: object
+      additionalProperties: false
+      required: [id, type, function]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          const: function
+        function:
+          type: object
+          additionalProperties: false
+          required: [name, arguments]
+          properties:
+            name:
+              type: string
+            arguments:
+              type: string
+              description: The arguments as a JSON-encoded string, as in the OpenAI format.
+
+    ChatCompletion:
+      type: object
+      required: [id, object, created, model, choices, usage]
+      properties:
+        id:
+          type: string
+          description: '`chatcmpl-` followed by the request ID.'
+        object:
+          type: string
+          const: chat.completion
+        created:
+          type: integer
+          description: Unix time in seconds.
+        model:
+          type: string
+          description: The logical alias that was requested. The physical model is never exposed here.
+        choices:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            $ref: '#/components/schemas/Choice'
+        usage:
+          $ref: '#/components/schemas/Usage'
+
+    Choice:
+      type: object
+      required: [index, message, finish_reason]
+      properties:
+        index:
+          type: integer
+          const: 0
+        message:
+          type: object
+          required: [role, content]
+          properties:
+            role:
+              type: string
+              const: assistant
+            content:
+              type: [string, 'null']
+              description: '`null` when the model only requests tool calls.'
+            tool_calls:
+              type: array
+              items:
+                $ref: '#/components/schemas/ToolCall'
+        finish_reason:
+          type: string
+          enum: [stop, length, tool_calls, content_filter]
+
+    Usage:
+      type: object
+      required: [prompt_tokens, completion_tokens, total_tokens]
+      properties:
+        prompt_tokens:
+          type: integer
+          minimum: 0
+        completion_tokens:
+          type: integer
+          minimum: 0
+        total_tokens:
+          type: integer
+          minimum: 0
+
+    ModelList:
+      type: object
+      required: [object, data]
+      properties:
+        object:
+          type: string
+          const: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Model'
+
+    Model:
+      type: object
+      required: [id, object, created, owned_by]
+      properties:
+        id:
+          type: string
+          description: Logical alias.
+        object:
+          type: string
+          const: model
+        created:
+          type: integer
+        owned_by:
+          type: string
+          const: ai-control-tower
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [message, type, code]
+          properties:
+            message:
+              type: string
+              description: Human-readable explanation, safe to show to developers. Never contains secrets or prompt content.
+            type:
+              type: string
+              enum: [invalid_request_error, authentication_error, permission_error, not_found_error, rate_limit_error, api_error, governance_error]
+            code:
+              type: string
+              enum: [invalid_request, invalid_api_key, asset_suspended, model_not_found, spend_cap_exceeded, upstream_error, governance_unavailable, upstream_timeout]
+            param:
+              type: [string, 'null']
+              description: The offending request field, when there is one.
+            request_id:
+              type: string
+              description: Same value as the `X-Request-Id` header.
+
+  responses:
+    InvalidRequest:
+      description: The body is not valid JSON, has an unknown field, or breaks a constraint in this contract.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: "Unknown field 'logprobs'. This API accepts only the fields listed in the consumer contract."
+              type: invalid_request_error
+              code: invalid_request
+              param: logprobs
+              request_id: 01JF7Q2Z8K3V5W6X7Y8Z9A0B1C
+    InvalidApiKey:
+      description: The API key is missing, unknown or revoked.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: Invalid or revoked API key.
+              type: authentication_error
+              code: invalid_api_key
+              param: null
+              request_id: 01JF7Q2Z8K3V5W6X7Y8Z9A0B1C
+    AssetSuspended:
+      description: The kill switch has suspended this consumer, alias, route, or all AI traffic (A5, UC-6).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: This consumer is suspended by the platform operator.
+              type: permission_error
+              code: asset_suspended
+              param: null
+              request_id: 01JF7Q2Z8K3V5W6X7Y8Z9A0B1C
+    ModelNotFound:
+      description: |
+        The alias does not exist, is not approved, or the consumer is not entitled to it. These cases are
+        deliberately indistinguishable so that unentitled callers learn nothing about the catalog.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: "Model 'bank-chat-premium' was not found."
+              type: not_found_error
+              code: model_not_found
+              param: model
+              request_id: 01JF7Q2Z8K3V5W6X7Y8Z9A0B1C
+    SpendCapExceeded:
+      description: The daily spend cap for the paid provider behind this alias is reached (L4). Resets at midnight Asia/Dubai.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: Daily spend cap reached for this provider. Retry after the reset.
+              type: rate_limit_error
+              code: spend_cap_exceeded
+              param: null
+              request_id: 01JF7Q2Z8K3V5W6X7Y8Z9A0B1C
+    UpstreamError:
+      description: The provider returned an error.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: The model provider returned an error.
+              type: api_error
+              code: upstream_error
+              param: null
+              request_id: 01JF7Q2Z8K3V5W6X7Y8Z9A0B1C
+    GovernanceUnavailable:
+      description: |
+        The gateway has no policy bundle, or its bundle is older than the maximum staleness (default 5
+        minutes). Governed or not served (P2, D-001).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: Governance is temporarily unavailable. The request was not processed.
+              type: governance_error
+              code: governance_unavailable
+              param: null
+              request_id: 01JF7Q2Z8K3V5W6X7Y8Z9A0B1C
+    UpstreamTimeout:
+      description: The provider did not answer in time.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              message: The model provider timed out.
+              type: api_error
+              code: upstream_timeout
+              param: null
+              request_id: 01JF7Q2Z8K3V5W6X7Y8Z9A0B1C

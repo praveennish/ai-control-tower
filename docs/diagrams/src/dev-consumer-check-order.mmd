@@ -1,0 +1,45 @@
+flowchart TB
+  req["Request arrives<br/>POST /v1/chat/completions"]
+  c1{"(1) Policy bundle<br/>fresh (under 5 min)?"}
+  c2{"(2) API key<br/>valid?"}
+  c3{"(3) Consumer, alias, route<br/>or global suspended?"}
+  c4{"(4) Body matches<br/>the contract?"}
+  c5{"(5) Alias exists, approved<br/>and entitled?"}
+  c6{"(6) max_tokens within<br/>route maximum?"}
+  c7{"(7) Spend reservation<br/>fits the daily cap?"}
+  c8{"(8) Provider<br/>answers in time?"}
+  ok["200 OK<br/>settle actual cost"]
+
+  e503["503 governance_unavailable<br/>+ Retry-After"]
+  e401["401 invalid_api_key"]
+  e403["403 asset_suspended"]
+  e400["400 invalid_request"]
+  e404["404 model_not_found"]
+  e400b["400 invalid_request"]
+  e429["429 spend_cap_exceeded<br/>+ Retry-After"]
+  e50x["502 upstream_error<br/>504 upstream_timeout"]
+
+  req --> c1
+  c1 -->|"yes"| c2
+  c1 -->|"no"| e503
+  c2 -->|"yes"| c3
+  c2 -->|"no"| e401
+  c3 -->|"no"| c4
+  c3 -->|"yes"| e403
+  c4 -->|"yes"| c5
+  c4 -->|"no"| e400
+  c5 -->|"yes"| c6
+  c5 -->|"no"| e404
+  c6 -->|"yes"| c7
+  c6 -->|"no"| e400b
+  c7 -->|"yes"| c8
+  c7 -->|"no"| e429
+  c8 -->|"yes"| ok
+  c8 -->|"no"| e50x
+
+  classDef good fill:#eafaf0,stroke:#16a34a,stroke-width:2px
+  classDef bad fill:#fdecec,stroke:#dc2626,stroke-width:2px
+  classDef step fill:#e8f1ff,stroke:#2563eb,stroke-width:2px
+  class ok good
+  class e503,e401,e403,e400,e404,e400b,e429,e50x bad
+  class c1,c2,c3,c4,c5,c6,c7,c8 step

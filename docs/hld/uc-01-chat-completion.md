@@ -43,6 +43,7 @@ provider the route and profile select. **Actors:** Bank app or agent.
 | Condition | Response | Category |
 |---|---|---|
 | Bundle older than 5 min | 503 `governance_unavailable` + `Retry-After` | Fail closed |
+| Malformed body, unknown field or broken constraint ([contract](../../api/openapi/consumer-v1.yaml)) | 400 `invalid_request` | Fail closed |
 | Unknown or revoked key | 401 `invalid_api_key` | Fail closed |
 | Global stop, or consumer, alias or route suspended (kill switch, [UC-6](uc-06-kill-switch.md)) | 403 `asset_suspended` | Fail closed |
 | Alias unknown, not entitled, or asset not approved | 404 `model_not_found` | Fail closed |

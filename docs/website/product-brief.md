@@ -25,7 +25,7 @@ branch: claude/tender-turing-1amkjh
 | Category | Enterprise AI platform governance: AI gateway + AI control tower |
 | Reference context | A UAE bank (CBUAE-regulated): data residency, sensitive-data handling, three lines of defence |
 | What it is today | A **reference implementation and working demo**, built in public, milestone by milestone. Not a commercial product. |
-| Current phase | Design complete (requirements, APIs, HLDs and 26 ADRs frozen or accepted); **Milestone 1 build starting** |
+| Current phase | Design complete (requirements, APIs, HLDs and 26 ADRs frozen or accepted); **Milestone 1 build in progress** (step 1 of 7, the consumer API contract, done) |
 | Hosting | AWS **me-central-1 (UAE)**, created on demand with Terraform and destroyed after each demo |
 | Licence / source | Public GitHub repository |
 | Data | **Synthetic data only.** No real customer data, ever. |
@@ -236,6 +236,7 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 | — | CI on every push: Go format, vet and race tests; Python lint, format, strict typing and tests; container builds for all 4 images | M1 | **Built** |
 | — | 26 Architecture Decision Records, all accepted | — | **Built** |
 | — | Diagrams as code: Mermaid sources rendered to SVG and PNG | — | **Built** |
+| — | **Consumer API contract** (OpenAPI 3.1, OpenAI-compatible, tool calling included), linted in CI with schema-checked examples | M1 | **Built** |
 | I3 | Full CI gates: adds policy tests, image scanning and SBOM | M1 | In progress |
 | I1 | Python SDK and sample agent with trace propagation | — | Backlog |
 | I2 | Golden-path template for new AI services | — | Backlog |

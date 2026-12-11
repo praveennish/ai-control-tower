@@ -1,0 +1,41 @@
+# Docs: start here
+
+This folder holds everything decided and built for AI Control Tower, in the order it happened.
+If you are new, read the sections below in order. Each section takes 10–30 minutes.
+
+## Reading path
+
+| Step | Read | What you learn |
+|---|---|---|
+| 1 | [Development log](development-log.md) | The whole journey on one page: what was decided, when, and why |
+| 2 | [Working agreement](discussions/000-working-agreement.md) | How we work: phase gates, records, cost rules |
+| 3 | [Requirements v1.1](requirements/requirements.md) | What the product must do (FR) and how well (NFR), milestone by milestone |
+| 4 | [API discussion v1.1](discussions/002-apis.md) | Every API: when, why, who calls it, who maintains it |
+| 5 | [HLD overview](hld/README.md), then UC-0 to UC-6 | Components and arrows: how a request flows end to end |
+| 6 | [ADRs](adr/README.md) | 26 decisions, each with context, consequences and alternatives |
+| 7 | [Consumer API contract](../api/openapi/consumer-v1.yaml) and [notes](discussions/006-consumer-contract.md) | The first Milestone 1 build step |
+| 8 | [IBM four-layer alignment](discussions/005-ibm-control-tower-alignment.md) | How the design maps onto the industry reference model |
+| 9 | [Learning path and reading list](learning/reading-list.md) | What to read to build and explain this |
+
+## Folder map
+
+| Folder | Contents |
+|---|---|
+| `discussions/` | One file per discussion or build step (`NNN-topic.md`): proposals, questions, decisions, learnings |
+| `requirements/` | The frozen requirements baseline and change history |
+| `hld/` | High-level design: container view, deployment view, one file per use case |
+| `adr/` | Architecture Decision Records |
+| `diagrams/` | Mermaid sources (`src/`), SVG (`svg/`, sharp at any zoom) and PNG (`png/`) renders |
+| `learning/` | Reading list and learning schedule |
+| `website/` | Product brief for the website builder |
+| `milestone1/` *(created when Milestone 1 is complete)* | A beginner-friendly guide to everything built in Milestone 1 |
+
+## Status at a glance
+
+| Phase | Status |
+|---|---|
+| 1. Requirements | Frozen v1.1 |
+| 2. APIs | Frozen v1.1 |
+| 3. HLD (UC-0 to UC-6) | Frozen |
+| 4. Scaffold and ADRs | Done (26 ADRs) |
+| 5. Build Milestone 1 | **In progress**: step 1 of 7 (consumer API contract) done |

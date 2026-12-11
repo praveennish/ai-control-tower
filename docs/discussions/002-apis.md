@@ -52,6 +52,7 @@ OpenTelemetry Collector), Prometheus scrape format, AWS SSM Parameter Store.
 
 | HTTP | `code` | When |
 |---|---|---|
+| 400 | `invalid_request` | Malformed JSON, an **unknown field**, or a broken constraint (added with the contract, [006](006-consumer-contract.md)) |
 | 401 | `invalid_api_key` | Unknown or revoked consumer key |
 | 403 | `asset_suspended` | The consumer, agent, alias or route is suspended by the kill switch (A5). The body names the suspended asset kind, never the reason. |
 | 404 | `model_not_found` | Alias does not exist or the consumer is not entitled to it (deliberately indistinguishable) |

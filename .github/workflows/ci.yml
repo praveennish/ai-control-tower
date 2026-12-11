@@ -27,6 +27,19 @@ jobs:
       - name: go test (race detector)
         run: go test -race -count=1 ./...
 
+  api:
+    name: API contract (OpenAPI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: redocly lint
+        env:
+          REDOCLY_TELEMETRY: "off"
+        run: npx --yes @redocly/cli@2.84.0 lint --config redocly.yaml api/openapi/consumer-v1.yaml
+
   python:
     name: services (Python)
     runs-on: ubuntu-latest

@@ -1,0 +1,7 @@
+# OpenAPI lint configuration (Redocly CLI). Run: make api-lint
+extends:
+  - recommended
+rules:
+  operation-4xx-response: error
+  no-invalid-media-type-examples: error
+  security-defined: error

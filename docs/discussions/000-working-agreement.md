@@ -29,6 +29,14 @@ ResilientGate prototype (Go LLM proxy with JSON self-healing and caching), but i
 4. **Change after freeze** goes through a short change note. No silent edits.
 5. **Cost.** Keep AWS, Anthropic and any third-party spend to the minimum. **Claude asks before
    any spend, with a justification.** Quality is not compromised.
+6. **Milestone guides** (added 2026-12-11 at the owner's request). When a milestone is complete,
+   create `docs/milestoneN/` with a guide that **even a fresher engineer can understand**:
+   - plain-language docs for each component built (what it is, why it exists, how it works, how to run it)
+   - diagrams (PNG and SVG) for each flow
+   - beginner reading material, explained in our own words
+   - links to further reading for advanced knowledge
+7. **Development log.** [`docs/development-log.md`](../development-log.md) is updated with every
+   step, so the owner can follow the development from start to finish.
 
 ## Technology direction (agreed)
 
