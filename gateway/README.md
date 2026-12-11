@@ -31,8 +31,11 @@ curl -s localhost:8080/v1/chat/completions -H 'Authorization: Bearer act_dev_alp
 
 ```python
 from openai import OpenAI
+
 client = OpenAI(api_key="act_dev_alpha_0001", base_url="http://localhost:8080/v1")
-client.chat.completions.create(model="bank-chat-standard", messages=[{"role": "user", "content": "Hello"}])
+client.chat.completions.create(
+    model="bank-chat-standard", messages=[{"role": "user", "content": "Hello"}]
+)
 ```
 
 | Dev key | Consumer | Aliases |
