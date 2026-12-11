@@ -45,7 +45,7 @@ OpenTelemetry Collector), Prometheus scrape format, AWS SSM Parameter Store.
   - optional `X-Agent-Run-Id` / `X-Agent-Step-Id`
 - **Response:** OpenAI shape, translated from the provider's response. Headers:
   - `X-Request-Id`
-  - `X-ACT-Route` (alias → physical model, route version)
+  - `X-ACT-Route` (alias and route version, for example `bank-chat-standard@v3`; CN-003)
   - `X-ACT-Profile` (`dev`/`test`/`demo`)
   - `X-ACT-Policy-Version` (bundle version)
 - **Errors:** OpenAI error envelope plus our codes:
@@ -197,4 +197,5 @@ fake inside the gateway?
 | Q6 | UI access | API only | **Agreed** |
 | Q7 | Contract style | Contract-first public, code-first internal | **Agreed** |
 | CN-001 | Kill switch: `403 asset_suspended` + Suspension API, delivered through the bundle | As tabled in 005 | **Agreed** (2026-12-11) |
+| CN-003 | `X-ACT-Route` is `alias@vN`; the physical model is not exposed to callers | As tabled in [008](008-gateway-core.md) Q1 | **Agreed** (2026-12-11) |
 | CN-002 | Parameters the route's model can't honour (`temperature`, `top_p`, forced `tool_choice`) → `400 invalid_request`; route capability flags in the catalog and bundle | As tabled in [007](007-mock-provider.md), ADR-0027 | **Agreed** (2026-12-11) |

@@ -21,7 +21,7 @@ provider the route and profile select. **Actors:** Bank app or agent.
 | 3 | Gateway (in memory) | (a) bundle fresh? (b) SHA-256 of key maps to consumer (b2) no global stop, and consumer, alias and route not suspended (A5, UC-6) (c) consumer and target assets approved and owned (d) alias entitled, resolved to route vN (e) spend-cap reservation. **No network call.** Target < 1 ms. |
 | 4 | Gateway → Provider | OpenAI request translated to Anthropic Messages. Sent to mock (`dev`) or Anthropic (`test`/`demo`). Provider key held in memory from SSM. |
 | 5 | Provider → Gateway | Messages response including token usage |
-| 6–7 | Gateway → Client | Translated to OpenAI format. Headers: `X-Request-Id`, `X-ACT-Route: bank-chat-standard=claude-x@v3`, `X-ACT-Profile`, `X-ACT-Policy-Version`. |
+| 6–7 | Gateway → Client | Translated to OpenAI format. Headers: `X-Request-Id`, `X-ACT-Route: bank-chat-standard@v3` (alias and route version; the physical model is in logs only, CN-003), `X-ACT-Profile`, `X-ACT-Policy-Version`. |
 | 8 | Gateway → Control Tower | Asynchronous, batched usage event (no prompt content) |
 | 9 | Gateway → Collector | Span with GenAI semantic-convention attributes |
 

@@ -65,12 +65,15 @@ The AI Gateway now governs real requests end to end:
 | G12 | Cache-read and cache-write tokens count as `prompt_tokens` | Callers see total input; step 5 prices them separately |
 | G13 | Agent headers are logged only when well-formed | A caller can't write arbitrary text into the logs |
 
-## 4. Open question
+## 4. Question resolved — CN-003 (**Agreed** 2026-12-11)
 
 **Q1. `X-ACT-Route` format.** The contract (006) says `bank-chat-standard@v3`. The frozen UC-1 example says
 `bank-chat-standard=claude-x@v3`, which includes the physical model. I built the contract's format (G4).
 **Recommendation:** keep `alias@vN` and correct the UC-1 example through a small change note (CN-003).
 The route version identifies the model through the catalog, and callers stay provider-neutral.
+
+**Decision (owner, 2026-12-11): "yes".** CN-003 was applied to UC-1 step 6–7 and to 002 section 1 (the
+`X-ACT-Route` description), plus a decision row in 002. No code change was needed.
 
 ## 5. Learning
 
