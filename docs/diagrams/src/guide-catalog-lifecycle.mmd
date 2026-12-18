@@ -1,0 +1,24 @@
+flowchart TB
+  team["Team<br/>(owner, cost centre)"]
+  prov["Provider<br/>draft → approved"]
+  model["Model<br/>draft → approved"]
+  route["Route alias → models<br/>draft → approved, version n"]
+  cons["Consumer app<br/>draft → approved"]
+  key["API key<br/>shown once, hash stored"]
+  bundle["Signed policy bundle<br/>only approved, complete, owned"]
+
+  team -->|"every asset names an owner and team"| prov
+  prov -->|"1 approve the provider first<br/>(priced? it needs a daily cap)"| model
+  model -->|"2 then the model"| route
+  route -->|"3 then the route<br/>(all its models approved)"| cons
+  cons -->|"4 entitled only to approved routes"| key
+  route --> bundle
+  cons --> bundle
+  key -->|"5 hash goes in"| bundle
+
+  classDef own fill:#f3f4f6,stroke:#6b7280,stroke-width:2px
+  classDef asset fill:#eafaf0,stroke:#16a34a,stroke-width:2px
+  classDef out fill:#e8f1ff,stroke:#2563eb,stroke-width:2px
+  class team own
+  class prov,model,route,cons,key asset
+  class bundle out

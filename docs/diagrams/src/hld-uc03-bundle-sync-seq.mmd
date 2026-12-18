@@ -19,7 +19,7 @@ sequenceDiagram
   C->>G: request (age 5 min 1 s)
   G-->>C: 503 governance_unavailable
   Note over CT: Control Tower UP
-  G->>CT: GET bundle
-  CT-->>G: bundle v1 (fresh)
+  G->>CT: GET bundle (If-None-Match v1)
+  CT-->>G: 304 + signed heartbeat (fresh again)
   C->>G: request
   G-->>C: 200

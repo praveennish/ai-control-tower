@@ -1,0 +1,23 @@
+flowchart TB
+  subgraph every[" "]
+    direction TB
+    t1["ON EVERY PUSH (CI, about 6 minutes)"]
+    unit["Unit and component<br/>Go 305 cases, Python 240<br/>boundaries, bad input, rollback"]
+    contract["Contract<br/>OpenAPI lint, Python-signed bundle verified in Go,<br/>Anthropic and OpenAI SDK fidelity"]
+    conc["Fuzz and concurrency<br/>random input, race detector,<br/>parallel spend and suspensions"]
+    integ["Integration on the real stack<br/>33 tests: requests, governance, spend,<br/>telemetry, outages"]
+    gates["Gates<br/>coverage at least 80%, lint, types"]
+  end
+  perf["AT THE MILESTONE GATE<br/>k6 performance: N1 overhead p95 < 10 ms,<br/>N3 API p95 < 300 ms (planned, step 6d)"]
+  done["Milestone done<br/>only when every level passes"]
+
+  unit --> contract --> conc --> integ --> gates --> perf --> done
+
+  classDef title fill:#1f2937,color:#ffffff,stroke:#1f2937
+  classDef lvl fill:#e8f1ff,stroke:#2563eb,stroke-width:2px
+  classDef plan fill:#fff7e6,stroke:#d97706,stroke-width:2px,stroke-dasharray:5 3
+  classDef ok fill:#eafaf0,stroke:#16a34a,stroke-width:2px
+  class t1 title
+  class unit,contract,conc,integ,gates lvl
+  class perf plan
+  class done ok

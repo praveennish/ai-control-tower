@@ -9,16 +9,22 @@ flowchart LR
   graf["Grafana"]
   user["Engineer"]
 
-  client -->|"(1)"| gw
-  gw -->|"(2) spans + logs"| otel
-  ct -->|"(2)"| otel
-  otel -->|"(3)"| tempo
-  otel -->|"(3)"| loki
-  prom -->|"(4) scrape"| gw
+  logs["Container logs<br/>(JSON on stdout)"]
+
+  client -->|"(1) request + traceparent"| gw
+  gw -->|"(2) spans, OTLP"| otel
+  ct -->|"(2) spans, OTLP"| otel
+  gw -.->|"(3) JSON log lines"| logs
+  ct -.->|"(3) JSON log lines"| logs
+  logs -->|"(4) filelog receiver"| otel
+  otel -->|"(5) traces"| tempo
+  otel -->|"(5) logs"| loki
+  prom -->|"(6) scrape /metrics"| gw
+  prom -->|"(6) scrape /metrics"| ct
   graf --> tempo
   graf --> loki
   graf --> prom
-  user -->|"(5) metric, trace, logs"| graf
+  user -->|"(7) metric → trace → logs"| graf
 
   classDef obc fill:#f3e8ff,stroke:#7c3aed,stroke-width:2px
   class otel,tempo,loki,prom,graf obc
