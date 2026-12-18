@@ -208,6 +208,7 @@ class UsageEvent(Base):
     day: Mapped[date] = mapped_column(Date)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    trace_id: Mapped[str | None] = mapped_column(String(32))  # links a cost to its trace (E1)
 
 
 class CatalogState(Base):

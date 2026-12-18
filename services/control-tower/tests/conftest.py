@@ -58,6 +58,7 @@ def settings() -> Settings:
         admin_token=secrets.token_urlsafe(32),
         gateway_token=secrets.token_urlsafe(32),
         profile="dev",
+        json_logs=False,  # keep pytest's log capture; JSON logging has its own tests
     )
 
 

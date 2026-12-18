@@ -378,3 +378,11 @@ func TestULIDsAreUniqueAndOrdered(t *testing.T) {
 		t.Fatalf("got %s then %s", a, b)
 	}
 }
+
+// Small accessors used by other test files to build handlers on the same environment.
+func (e *env) providers() ProviderFactory {
+	return func(string, bundle.Provider) (provider.Client, error) { return e.provider, nil }
+}
+func (e *env) log() *slog.Logger       { return slog.New(slog.NewJSONHandler(e.logs, nil)) }
+func (e *env) clock() func() time.Time { return func() time.Time { return *e.now } }
+func errTimeoutForTest() error         { return provider.ErrTimeout }

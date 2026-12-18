@@ -27,6 +27,12 @@ class Settings:
     gateway_token: str = field(repr=False)
     # ACT_PROFILE: dev, test or demo (L1)
     profile: str = "dev"
+    # OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: where traces go (the OTel Collector); none when unset
+    otlp_endpoint: str | None = None
+    # CT_TRACE_SAMPLE_RATIO: share of new traces kept, 0 to 1 (N12: 1.0 in the demo)
+    trace_sample_ratio: float = 1.0
+    # ACT_LOG_JSON: JSON logs on stdout (ADR-0020); tests turn it off
+    json_logs: bool = True
 
     def __post_init__(self) -> None:
         if self.profile not in PROFILES:
@@ -41,6 +47,8 @@ class Settings:
                 raise ValueError(f"{name} must be at least 32 characters")
         if self.admin_token == self.gateway_token:
             raise ValueError("CT_ADMIN_TOKEN and CT_GATEWAY_TOKEN must differ")
+        if not 0 <= self.trace_sample_ratio <= 1:
+            raise ValueError("CT_TRACE_SAMPLE_RATIO must be from 0 to 1")
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -62,4 +70,14 @@ class Settings:
             admin_token=source["CT_ADMIN_TOKEN"],
             gateway_token=source["CT_GATEWAY_TOKEN"],
             profile=source.get("ACT_PROFILE", "dev"),
+            otlp_endpoint=source.get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") or None,
+            trace_sample_ratio=_ratio(source.get("CT_TRACE_SAMPLE_RATIO", "1")),
+            json_logs=source.get("ACT_LOG_JSON", "1") not in ("0", "false", "no"),
         )
+
+
+def _ratio(raw: str) -> float:
+    try:
+        return float(raw)
+    except ValueError:
+        raise ValueError("CT_TRACE_SAMPLE_RATIO must be a number from 0 to 1") from None

@@ -56,6 +56,7 @@ type Event struct {
 	LatencyMs    int64     `json:"latency_ms"`
 	Day          string    `json:"day"`
 	At           time.Time `json:"at"`
+	TraceID      string    `json:"trace_id,omitempty"` // links the cost to its trace (E1)
 }
 
 // Reservation holds a worst-case amount against one provider's cap until it is settled or released.

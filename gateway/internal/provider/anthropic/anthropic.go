@@ -14,6 +14,8 @@ import (
 
 	"github.com/praveennish/ai-control-tower/gateway/internal/openai"
 	"github.com/praveennish/ai-control-tower/gateway/internal/provider"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 )
 
 // APIVersion is the anthropic-version header the gateway sends. On this version, temperature,
@@ -47,6 +49,8 @@ func (c *Client) Complete(ctx context.Context, req *provider.Request) (*provider
 	httpReq.Header.Set("content-type", "application/json")
 	httpReq.Header.Set("x-api-key", c.APIKey)
 	httpReq.Header.Set("anthropic-version", APIVersion)
+	// W3C Trace Context to the provider, so its side of the call can join our trace (E1).
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(httpReq.Header))
 
 	resp, err := c.HTTP.Do(httpReq)
 	if err != nil {

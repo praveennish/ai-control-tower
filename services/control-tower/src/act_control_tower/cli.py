@@ -54,6 +54,7 @@ def dev_secrets() -> str:
         f"CT_ADMIN_TOKEN={secrets.token_urlsafe(32)}",
         f"CT_GATEWAY_TOKEN={secrets.token_urlsafe(32)}",
         f"POSTGRES_PASSWORD={secrets.token_urlsafe(24)}",
+        f"GRAFANA_ADMIN_PASSWORD={secrets.token_urlsafe(18)}",
     ]
     return "\n".join(lines) + "\n"
 

@@ -1,0 +1,74 @@
+# OpenTelemetry Collector (ADR-0014, ADR-0020, UC-5).
+# Traces: services send OTLP here; they go to Tempo.
+# Logs: every container writes JSON to stdout; Docker stores it on the host; the filelog receiver
+# reads it, unwraps Docker's envelope, parses our JSON lines (service, trace_id, ...) and sends
+# them to Loki. Lines that are not JSON (for example PostgreSQL's) are kept as plain text.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+  filelog:
+    include: [/var/lib/docker/containers/*/*-json.log]
+    start_at: end
+    include_file_path: false
+    operators:
+      - type: json_parser          # Docker envelope: {"log": "...", "stream": "stdout", "time": "..."}
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: "2006-01-02T15:04:05.999999999Z07:00"
+      - type: move
+        from: attributes.log
+        to: body
+      - type: remove
+        field: attributes.time
+      - type: json_parser          # our own JSON line, when it is one
+        parse_from: body
+        if: 'body matches "^\\s*\\{"'
+      - type: move
+        if: 'attributes.service != nil'
+        from: attributes.service
+        to: resource["service.name"]
+      - type: trace_parser
+        if: 'attributes.trace_id != nil'
+        trace_id:
+          parse_from: attributes.trace_id
+        span_id:
+          parse_from: attributes.span_id
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+  batch:
+    timeout: 2s
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+
+service:
+  telemetry:
+    metrics:            # the collector's own health, scraped by Prometheus
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/tempo]
+    logs:
+      receivers: [filelog]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki]

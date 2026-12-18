@@ -9,12 +9,14 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"math"
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/praveennish/ai-control-tower/gateway/internal/auth"
@@ -23,6 +25,13 @@ import (
 	"github.com/praveennish/ai-control-tower/gateway/internal/provider"
 	"github.com/praveennish/ai-control-tower/gateway/internal/router"
 	"github.com/praveennish/ai-control-tower/gateway/internal/spend"
+	"github.com/praveennish/ai-control-tower/gateway/internal/telemetry"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 // estimateInputTokens overestimates a request's input tokens from its size in bytes: real
@@ -38,6 +47,8 @@ type Handler struct {
 	Store           *bundle.Store
 	Providers       ProviderFactory
 	Spend           *spend.Ledger
+	Tracer          trace.Tracer       // optional; a no-op tracer when nil
+	Metrics         *telemetry.Metrics // optional; no metrics when nil
 	Log             *slog.Logger
 	Now             func() time.Time
 	MaxBodyBytes    int64
@@ -69,6 +80,26 @@ type requestContext struct {
 	code     string
 	usage    *openai.Usage
 	costNano int64
+	// telemetry
+	clock          func() time.Time
+	providerTime   time.Duration
+	providerCalled bool
+	traceID        string
+	spanID         string
+}
+
+// setTiming adds Server-Timing (W3C): total gateway time and provider time in milliseconds, so the
+// gateway's own overhead can be measured from outside (N1, k6).
+func (rc *requestContext) setTiming(w http.ResponseWriter) {
+	if rc.clock == nil {
+		return
+	}
+	total := rc.clock().Sub(rc.start)
+	value := fmt.Sprintf("gw;dur=%.2f", float64(total.Microseconds())/1000)
+	if rc.providerCalled {
+		value += fmt.Sprintf(", provider;dur=%.2f", float64(rc.providerTime.Microseconds())/1000)
+	}
+	w.Header().Set("Server-Timing", value)
 }
 
 func (h *Handler) healthz(w http.ResponseWriter, _ *http.Request) {
@@ -92,9 +123,30 @@ func (h *Handler) readyz(w http.ResponseWriter, _ *http.Request) {
 // the global and consumer suspensions. It writes one access-log line per request.
 func (h *Handler) governed(next func(http.ResponseWriter, *http.Request, *requestContext)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		rc := &requestContext{id: newULID(h.Now()), start: h.Now(), status: http.StatusOK}
+		rc := &requestContext{id: newULID(h.Now()), start: h.Now(), status: http.StatusOK, clock: h.Now}
 		w.Header().Set("X-Request-Id", rc.id)
-		defer h.accessLog(r, rc)
+
+		// Continue the caller's trace when it sends a valid traceparent; otherwise start a new one.
+		ctx := otel.GetTextMapPropagator().Extract(r.Context(), propagation.HeaderCarrier(r.Header))
+		ctx, span := h.tracer().Start(ctx, r.Method+" "+r.URL.Path, trace.WithSpanKind(trace.SpanKindServer),
+			trace.WithAttributes(attribute.String("http.request.method", r.Method),
+				attribute.String("url.path", r.URL.Path), attribute.String("act.request_id", rc.id)))
+		r = r.WithContext(ctx)
+		if sc := span.SpanContext(); sc.IsValid() {
+			rc.traceID, rc.spanID = sc.TraceID().String(), sc.SpanID().String()
+		}
+		defer func() {
+			span.SetAttributes(attribute.Int("http.response.status_code", rc.status))
+			if rc.code != "" {
+				span.SetAttributes(attribute.String("act.error_code", rc.code))
+			}
+			if rc.status >= 500 {
+				span.SetStatus(codes.Error, rc.code)
+			}
+			span.End()
+			h.record(ctx, rc)
+			h.accessLog(r, rc)
+		}()
 
 		snap, err := h.Store.Current()
 		if err != nil {
@@ -201,14 +253,44 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request, rc *re
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), h.ProviderTimeout)
+	// GenAI semantic conventions: a "chat" span for the governed operation, and a client span for
+	// the provider call. Never prompt or reply content (C7).
+	ctx, chatSpan := h.tracer().Start(r.Context(), "chat "+route.Alias, trace.WithAttributes(
+		attribute.String("gen_ai.operation.name", "chat"),
+		attribute.String("gen_ai.request.model", route.Alias),
+		attribute.Int("gen_ai.request.max_tokens", maxTokens),
+		attribute.Int("act.route.version", route.Version),
+		attribute.String("act.consumer.id", rc.consumer.ID),
+		attribute.String("act.team", rc.consumer.Team),
+	))
+	defer chatSpan.End()
+	ctx, callSpan := h.tracer().Start(ctx, "POST /v1/messages", trace.WithSpanKind(trace.SpanKindClient),
+		trace.WithAttributes(
+			attribute.String("gen_ai.provider.name", providerName(rc.snap.Bundle.Providers[target.Provider].Type)),
+			attribute.String("act.provider.id", target.Provider),
+			attribute.String("gen_ai.response.model", target.Model),
+		))
+	ctx, cancel := context.WithTimeout(ctx, h.ProviderTimeout)
 	defer cancel()
 	started := h.Now()
 	res, err := client.Complete(ctx, &provider.Request{Chat: req, Model: target.Model, MaxTokens: maxTokens})
+	rc.providerTime, rc.providerCalled = h.Now().Sub(started), true
 	event := spend.Event{
 		RequestID: rc.id, ConsumerID: rc.consumer.ID, Alias: route.Alias, RouteVersion: route.Version,
-		Model: target.Model, LatencyMs: h.Now().Sub(started).Milliseconds(),
+		Model: target.Model, LatencyMs: rc.providerTime.Milliseconds(), TraceID: rc.traceID,
 	}
+	defer func() {
+		callSpan.SetAttributes(
+			attribute.Int("gen_ai.usage.input_tokens", event.TokensIn),
+			attribute.Int("gen_ai.usage.output_tokens", event.TokensOut),
+			attribute.Float64("act.cost_usd", float64(event.CostNano)/1e9),
+		)
+		if event.Status != http.StatusOK {
+			callSpan.SetStatus(codes.Error, "provider call failed")
+		}
+		callSpan.End()
+		h.recordProvider(target.Provider, target.Model, event)
+	}()
 	if err != nil {
 		var invalid *provider.InvalidRequestError
 		switch {
@@ -237,6 +319,8 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request, rc *re
 	}
 	rc.usage = &usage
 	w.Header().Set("X-ACT-Route", route.RouteLabel())
+	chatSpan.SetAttributes(attribute.StringSlice("gen_ai.response.finish_reasons", []string{res.FinishReason}))
+	rc.setTiming(w)
 	writeJSON(w, http.StatusOK, openai.ChatCompletion{
 		ID:      "chatcmpl-" + rc.id,
 		Object:  "chat.completion",
@@ -319,6 +403,9 @@ func (h *Handler) accessLog(r *http.Request, rc *requestContext) {
 	if rc.code != "" {
 		attrs = append(attrs, "error_code", rc.code)
 	}
+	if rc.traceID != "" {
+		attrs = append(attrs, "trace_id", rc.traceID, "span_id", rc.spanID)
+	}
 	if rc.snap != nil {
 		attrs = append(attrs, "policy_version", rc.snap.Bundle.Version)
 	}
@@ -345,4 +432,70 @@ func (h *Handler) accessLog(r *http.Request, rc *requestContext) {
 		}
 	}
 	h.Log.Info("request completed", attrs...)
+}
+
+func (h *Handler) tracer() trace.Tracer {
+	if h.Tracer == nil {
+		return noop.NewTracerProvider().Tracer("")
+	}
+	return h.Tracer
+}
+
+// providerName maps the catalog's provider type to the GenAI semantic-convention name.
+func providerName(providerType string) string {
+	if providerType == "mock" {
+		return "anthropic" // the mock speaks the Anthropic API (ADR-0009); act.provider.id says it's the mock
+	}
+	return providerType
+}
+
+// record updates the request metrics. Labels are bounded: the alias comes from the resolved route
+// (never from the request body), and unknown values become "-".
+func (h *Handler) record(ctx context.Context, rc *requestContext) {
+	if h.Metrics == nil {
+		return
+	}
+	consumer, alias, providerID := "-", "-", "-"
+	if rc.consumer != nil {
+		consumer = rc.consumer.ID
+	}
+	if rc.route != nil {
+		alias = rc.route.Alias
+		providerID = rc.route.Targets[0].Provider
+	}
+	code := rc.code
+	if code == "" {
+		code = "ok"
+	}
+	status := strconv.Itoa(rc.status)
+	h.Metrics.Requests.WithLabelValues(consumer, alias, providerID, status, code).Inc()
+	total := h.Now().Sub(rc.start)
+	telemetry.ObserveWithExemplar(ctx, h.Metrics.Duration.WithLabelValues(alias, status), total.Seconds())
+	if rc.providerCalled {
+		telemetry.ObserveWithExemplar(ctx, h.Metrics.Overhead, (total - rc.providerTime).Seconds())
+	}
+}
+
+func (h *Handler) recordProvider(providerID, model string, ev spend.Event) {
+	if h.Metrics == nil {
+		return
+	}
+	outcome := "ok"
+	switch ev.Status {
+	case http.StatusOK:
+	case 0:
+		outcome = "not_sent" // the request couldn't be translated, so the provider was never called
+	case http.StatusGatewayTimeout:
+		outcome = "timeout"
+	default:
+		outcome = "error"
+	}
+	h.Metrics.ProviderDuration.WithLabelValues(providerID, model, outcome).Observe(float64(ev.LatencyMs) / 1000)
+	if ev.Status == http.StatusOK {
+		h.Metrics.Tokens.WithLabelValues(ev.ConsumerID, ev.Alias, providerID, "in").Add(float64(ev.TokensIn))
+		h.Metrics.Tokens.WithLabelValues(ev.ConsumerID, ev.Alias, providerID, "out").Add(float64(ev.TokensOut))
+	}
+	if ev.CostNano > 0 {
+		h.Metrics.Cost.WithLabelValues(ev.ConsumerID, providerID).Add(float64(ev.CostNano) / 1e9)
+	}
 }

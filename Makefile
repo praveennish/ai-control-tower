@@ -58,7 +58,7 @@ COMPOSE_IT := $(COMPOSE) -f deploy/compose/docker-compose.integration.yml
 
 integration: ## Start the stack with test settings and run the integration suite (ADR-0028)
 	$(COMPOSE_IT) up --build -d
-	set -a && . deploy/compose/.env && set +a && uv run pytest tests/integration -v -W error -s
+	set -a && . deploy/compose/.env && set +a && ACT_IT_TELEMETRY=1 uv run pytest tests/integration -v -W error -s
 
 seed: ## Load the synthetic demo catalog and print demo consumer keys (once)
 	$(COMPOSE) exec control-tower python -m act_control_tower seed-demo

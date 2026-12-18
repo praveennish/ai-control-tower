@@ -28,6 +28,8 @@ import (
 	"github.com/praveennish/ai-control-tower/gateway/internal/provider"
 	"github.com/praveennish/ai-control-tower/gateway/internal/provider/anthropic"
 	"github.com/praveennish/ai-control-tower/gateway/internal/spend"
+	"github.com/praveennish/ai-control-tower/gateway/internal/telemetry"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 // version is overwritten at build time:
@@ -40,7 +42,8 @@ var version = "dev"
 func main() {
 	// GO: slog is the standard-library structured logger. JSONHandler writes one JSON object per
 	// line to stdout (ADR-0020: logs go to stdout and are collected into Loki).
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	// Every line names its service, so the log store can label it without knowing container names.
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "gateway")
 	if err := run(logger); err != nil {
 		logger.Error("gateway failed", "event", "server.failed", "error", err)
 		os.Exit(1)
@@ -63,6 +66,16 @@ func run(logger *slog.Logger) error {
 	// argument.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop() // GO: defer runs when run returns, like a finally block.
+
+	tracing, err := telemetry.SetupTracing(ctx, "gateway", version, cfg.OTLPEndpoint, cfg.TraceSample)
+	if err != nil {
+		return fmt.Errorf("tracing: %w", err)
+	}
+	defer func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = tracing.Provider.Shutdown(flushCtx) // send the last spans
+	}()
 
 	store := bundle.NewStore(cfg.MaxStaleness, time.Now)
 	source := &bundle.HTTPSource{
@@ -94,9 +107,32 @@ func run(logger *slog.Logger) error {
 		close(flushDone)
 	}()
 
+	metrics := telemetry.NewMetrics(telemetry.Gauges{
+		BundleAgeSeconds: store.AgeSeconds,
+		BundleVersion: func() float64 {
+			v, _ := strconv.ParseFloat(store.Version(), 64)
+			return v
+		},
+		UsageBacklog: func() float64 { return float64(ledger.Backlog()) },
+	})
+	metricsSrv := &http.Server{
+		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.MetricsPort)),
+		Handler:           metricsMux(metrics),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	go func() {
+		// Internal port only: Prometheus scrapes it; it is never published to consumers.
+		if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("metrics server failed", "event", "metrics.failed", "error", err)
+		}
+	}()
+	defer func() { _ = metricsSrv.Close() }()
+
 	handler := &httpapi.Handler{
 		Store:           store,
 		Spend:           ledger,
+		Tracer:          tracing.Tracer,
+		Metrics:         metrics,
 		Providers:       newProviderFactory(os.Getenv),
 		Log:             logger,
 		Now:             time.Now,
@@ -160,4 +196,11 @@ func randomSuffix() string {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// metricsMux serves /metrics in OpenMetrics format, which carries exemplars (trace IDs).
+func metricsMux(m *telemetry.Metrics) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{EnableOpenMetrics: true}))
+	return mux
 }

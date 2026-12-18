@@ -47,6 +47,7 @@ func writeError(w http.ResponseWriter, rc *requestContext, e apiError, message, 
 	if retryAfter > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 	}
+	rc.setTiming(w)
 	writeJSON(w, e.status, errorBody{Error: errorDetail{
 		Message: message, Type: e.errType, Code: e.code, Param: p, RequestID: rc.id,
 	}})

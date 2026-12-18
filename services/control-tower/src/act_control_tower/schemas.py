@@ -280,6 +280,7 @@ class UsageEventIn(Strict):
     latency_ms: Annotated[int, Field(ge=0)]
     day: date
     at: datetime
+    trace_id: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")] | None = None
 
 
 class UsageBatchIn(Strict):

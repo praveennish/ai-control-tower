@@ -138,6 +138,16 @@ func (st *Store) age(cur *state) time.Duration {
 	return st.now().Sub(cur.receivedAt)
 }
 
+// AgeSeconds is the time since the last proof of freshness, for the act_policy_bundle_age_seconds
+// gauge. It is -1 before the first bundle, so a dashboard can tell "never" from "just now".
+func (st *Store) AgeSeconds() float64 {
+	cur := st.current.Load()
+	if cur == nil {
+		return -1
+	}
+	return st.age(cur).Seconds()
+}
+
 // Version returns the installed bundle version, or "" when there is none.
 func (st *Store) Version() string {
 	if cur := st.current.Load(); cur != nil {

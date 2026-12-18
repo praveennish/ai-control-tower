@@ -1,7 +1,7 @@
 # Local development stack (profile: dev).
 # First run: `make dev-secrets` (writes deploy/compose/.env, git-ignored), then `make up` and `make seed`.
-# Milestone 1 adds Caddy and the observability stack (OTel Collector, Tempo, Loki, Prometheus,
-# Grafana) as described in docs/hld/README.md.
+# Observability (UC-5): Grafana http://localhost:3000 (user admin, password in .env), Prometheus
+# http://localhost:9090. Milestone 1 adds Caddy later (TLS for the demo).
 name: act
 
 services:
@@ -16,6 +16,8 @@ services:
       GATEWAY_BUNDLE_PUBLIC_KEY: ${GATEWAY_BUNDLE_PUBLIC_KEY:?run make dev-secrets}
       # Dev-only, not a secret: the mock accepts any key. Real keys come from SSM (step 7).
       MOCK_PROVIDER_API_KEY: dev-mock-key
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+      # Metrics on GATEWAY_METRICS_PORT (9464) for Prometheus only: not published.
     depends_on:
       - control-tower
       - mock-provider
@@ -33,6 +35,7 @@ services:
       CT_ADMIN_TOKEN: ${CT_ADMIN_TOKEN:?run make dev-secrets}
       CT_GATEWAY_TOKEN: ${CT_GATEWAY_TOKEN:?run make dev-secrets}
       MOCK_PROVIDER_URL: http://mock-provider:8002
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
     depends_on:
       db:
         condition: service_healthy
@@ -71,6 +74,66 @@ services:
       MOCK_LATENCY_MS: "300"
       MOCK_LATENCY_JITTER_MS: "200"
       MOCK_ERROR_RATE: "0"
+
+  # --- observability (ADR-0014): versions pinned; dashboards and data sources as code ---------
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.128.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    # Root is needed to read Docker's container log files (read-only mount). This works on a
+    # Linux Docker host (the demo instance and CI), not on Docker Desktop.
+    user: "0"
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    depends_on:
+      - tempo
+      - loki
+
+  tempo:
+    image: grafana/tempo:2.8.1
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo.yaml:ro
+    tmpfs:
+      - /var/tempo:mode=1777
+    ports:
+      - "3200:3200"
+
+  loki:
+    image: grafana/loki:3.5.1
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "3100:3100"
+
+  prometheus:
+    image: prom/prometheus:v3.4.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --enable-feature=exemplar-storage
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:12.0.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run make dev-secrets}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/act-gateway.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - tempo
+      - loki
+    ports:
+      - "3000:3000"
 
 volumes:
   act-db:

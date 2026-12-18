@@ -22,6 +22,9 @@ type Config struct {
 	ProviderTimeout time.Duration // GATEWAY_PROVIDER_TIMEOUT: then 504 upstream_timeout
 	MaxBodyBytes    int64         // GATEWAY_MAX_BODY_BYTES
 	UsageFlush      time.Duration // GATEWAY_USAGE_FLUSH: how often usage events go to the Control Tower
+	MetricsPort     int           // GATEWAY_METRICS_PORT: Prometheus /metrics, internal only
+	OTLPEndpoint    string        // OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: traces go here; none when empty
+	TraceSample     float64       // GATEWAY_TRACE_SAMPLE_RATIO: share of new traces kept (N12: 1.0)
 }
 
 // Load reads the configuration. getenv is os.Getenv in production and a map lookup in tests;
@@ -60,6 +63,16 @@ func Load(getenv func(string) string, hostname string) (*Config, error) {
 		ProviderTimeout: dur("GATEWAY_PROVIDER_TIMEOUT", "60s"),
 		MaxBodyBytes:    num("GATEWAY_MAX_BODY_BYTES", "1048576"),
 		UsageFlush:      dur("GATEWAY_USAGE_FLUSH", "5s"),
+		MetricsPort:     int(num("GATEWAY_METRICS_PORT", "9464")),
+		OTLPEndpoint:    getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"),
+	}
+	ratio, err := strconv.ParseFloat(str("GATEWAY_TRACE_SAMPLE_RATIO", "1"), 64)
+	if err != nil || ratio < 0 || ratio > 1 {
+		errs = append(errs, errors.New("GATEWAY_TRACE_SAMPLE_RATIO must be a number from 0 to 1"))
+	}
+	cfg.TraceSample = ratio
+	if cfg.MetricsPort == cfg.Port {
+		errs = append(errs, errors.New("GATEWAY_METRICS_PORT must differ from GATEWAY_PORT"))
 	}
 	for name, value := range map[string]string{
 		"GATEWAY_CT_URL": cfg.ControlTowerURL, "GATEWAY_CT_TOKEN": cfg.ControlTowerTok,
@@ -72,8 +85,8 @@ func Load(getenv func(string) string, hostname string) (*Config, error) {
 	if u, err := url.Parse(cfg.ControlTowerURL); cfg.ControlTowerURL != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "") {
 		errs = append(errs, errors.New("GATEWAY_CT_URL must be an http(s) URL"))
 	}
-	if cfg.Port > 65535 {
-		errs = append(errs, errors.New("GATEWAY_PORT must be at most 65535"))
+	if cfg.Port > 65535 || cfg.MetricsPort > 65535 {
+		errs = append(errs, errors.New("GATEWAY_PORT and GATEWAY_METRICS_PORT must be at most 65535"))
 	}
 	if cfg.BundleRefresh > 0 && cfg.MaxStaleness > 0 && cfg.BundleRefresh >= cfg.MaxStaleness {
 		errs = append(errs, errors.New("GATEWAY_BUNDLE_REFRESH must be shorter than POLICY_MAX_STALENESS"))

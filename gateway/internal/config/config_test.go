@@ -28,6 +28,9 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if cfg.MetricsPort != 9464 || cfg.TraceSample != 1 || cfg.OTLPEndpoint != "" || cfg.UsageFlush.Seconds() != 5 {
+		t.Fatalf("telemetry defaults: %+v", cfg)
+	}
 	if cfg.GatewayID != "host-1" || cfg.ControlTowerURL != "http://control-tower:8000" {
 		t.Fatalf("identity: %+v", cfg)
 	}
@@ -47,6 +50,8 @@ func TestInvalidSettingsFailFast(t *testing.T) {
 		"at most 65535":                with(map[string]string{"GATEWAY_PORT": "70000"}),
 		"shorter than":                 with(map[string]string{"GATEWAY_BUNDLE_REFRESH": "10m"}),
 		"GATEWAY_PROVIDER_TIMEOUT":     with(map[string]string{"GATEWAY_PROVIDER_TIMEOUT": "-1s"}),
+		"SAMPLE_RATIO":                 with(map[string]string{"GATEWAY_TRACE_SAMPLE_RATIO": "1.5"}),
+		"must differ":                  with(map[string]string{"GATEWAY_METRICS_PORT": "8080"}),
 	}
 	for want, vars := range cases {
 		if _, err := Load(env(vars), "h"); err == nil || !strings.Contains(err.Error(), want) {

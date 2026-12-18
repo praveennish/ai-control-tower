@@ -614,6 +614,7 @@ def get_bundle(
     gateway_id = (x_gateway_id or "unknown")[:128]
 
     if if_none_match == etag:
+        request.app.state.metrics.bundles.labels("304").inc()
         beat = signer.sign(heartbeat_payload(version, now))
         _note_poll(session, gateway_id, version, 304, now)
         return Response(
@@ -626,6 +627,7 @@ def get_bundle(
             },
         )
 
+    request.app.state.metrics.bundles.labels("200").inc()
     payload = build_payload(session, profile=request.app.state.settings.profile, issued_at=now)
     _note_poll(session, gateway_id, version, 200, now)
     response.headers["ETag"] = etag
@@ -633,7 +635,9 @@ def get_bundle(
 
 
 @router.post("/gateway/usage-events", response_model=UsageBatchOut, tags=["gateway"])
-def ingest_usage(body: UsageBatchIn, session: DB, _: GatewayCaller) -> UsageBatchOut:
+def ingest_usage(
+    request: Request, body: UsageBatchIn, session: DB, _: GatewayCaller
+) -> UsageBatchOut:
     """Usage events from a gateway (UC-4 steps 7 and 8). Idempotent: an event already stored (same
     gateway instance and sequence number) is ignored, so the gateway can safely resend a batch."""
     rows = [
@@ -654,6 +658,9 @@ def ingest_usage(body: UsageBatchIn, session: DB, _: GatewayCaller) -> UsageBatc
             .values(version=CatalogState.version + 1)
         )
     session.commit()
+    metrics = request.app.state.metrics
+    metrics.usage.labels("accepted").inc(len(inserted))
+    metrics.usage.labels("duplicate").inc(len(rows) - len(inserted))
     return UsageBatchOut(
         accepted=len(inserted),
         duplicates=len(rows) - len(inserted),
@@ -724,3 +731,20 @@ def _note_poll(
         session.add(poll)
     poll.last_poll_at, poll.last_version, poll.last_status = now, version, status_code
     session.commit()
+
+
+def spend_by_provider(sessionmaker: Any) -> list[tuple[str, float | None, float]]:
+    """(provider, cap_usd, spent_usd today) for every provider, for the spend metrics."""
+    day = today()
+    with sessionmaker() as session:
+        spent = dict(
+            session.execute(
+                select(UsageEvent.provider_id, func.sum(UsageEvent.cost_nano_usd))
+                .where(UsageEvent.day == day)
+                .group_by(UsageEvent.provider_id)
+            ).all()
+        )
+        return [
+            (p.id, p.daily_cap_usd, nano_to_usd(int(spent.get(p.id) or 0)))
+            for p in session.scalars(select(Provider).order_by(Provider.id))
+        ]

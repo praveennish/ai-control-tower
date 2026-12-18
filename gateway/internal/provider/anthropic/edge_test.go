@@ -10,6 +10,9 @@ import (
 	"testing"
 
 	"github.com/praveennish/ai-control-tower/gateway/internal/provider"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func TestResponseEdges(t *testing.T) {
@@ -135,5 +138,21 @@ func TestErrorTypesHaveMessages(t *testing.T) {
 	inv := &provider.InvalidRequestError{Param: "p", Message: "m"}
 	if inv.Error() != "m" {
 		t.Fatal(inv.Error())
+	}
+}
+
+func TestTraceContextIsPassedToTheProvider(t *testing.T) {
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+	srv, got := fakeAnthropic(t, 200, `{"content":[{"type":"text","text":"hi"}],"stop_reason":"end_turn"}`, 0)
+	c := &Client{BaseURL: srv.URL, APIKey: "k", HTTP: srv.Client()}
+	tid, _ := trace.TraceIDFromHex("4bf92f3577b34da6a3ce929d0e0e4736")
+	sid, _ := trace.SpanIDFromHex("00f067aa0ba902b7")
+	ctx := trace.ContextWithSpanContext(context.Background(),
+		trace.NewSpanContext(trace.SpanContextConfig{TraceID: tid, SpanID: sid, TraceFlags: trace.FlagsSampled}))
+	if _, err := c.Complete(ctx, &provider.Request{Chat: decode(t, `{"model":"m","messages":[{"role":"user","content":"q"}]}`), Model: "x", MaxTokens: 5}); err != nil {
+		t.Fatal(err)
+	}
+	if got.Header.Get("traceparent") != "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" {
+		t.Fatalf("traceparent: %q", got.Header.Get("traceparent"))
 	}
 }

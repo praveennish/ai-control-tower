@@ -102,7 +102,9 @@ jobs:
         run: make dev-secrets
       - name: start the stack
         run: $COMPOSE up --build -d
-      - name: integration tests (ADR-0028)
+      - name: integration tests (ADR-0028), including the observability stack (UC-5)
+        env:
+          ACT_IT_TELEMETRY: "1"
         run: |
           set -a; . deploy/compose/.env; set +a
           uv run pytest tests/integration -v -W error -s
