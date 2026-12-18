@@ -5,23 +5,31 @@ sequenceDiagram
   participant P as Provider
   participant CT as Control Tower
 
-  C->>G: POST /v1/chat/completions
-  alt bundle too old
-    G-->>C: 503 governance_unavailable
-  else bad key
+  C->>G: POST /v1/chat/completions (API key, optional traceparent)
+  Note over G: Every check below runs in memory,<br/>against the last verified policy bundle
+  alt policy bundle too old (D-001)
+    G-->>C: 503 governance_unavailable + Retry-After
+  else unknown or revoked key
     G-->>C: 401 invalid_api_key
-  else alias not allowed
+  else kill switch: global, consumer, alias or route
+    G-->>C: 403 asset_suspended
+  else body breaks the contract
+    G-->>C: 400 invalid_request (names the field)
+  else alias unknown or not entitled
     G-->>C: 404 model_not_found
-  else over spend cap
-    G-->>C: 429 spend_cap_exceeded
-  else allowed
-    G->>P: POST /v1/messages
-    alt provider fails
-      P-->>G: error / timeout
-      G-->>C: 502 / 504
+  else over the route's limits (max_tokens, sampling, forced tool choice)
+    G-->>C: 400 invalid_request (names the field)
+  else worst-case cost would cross the daily cap
+    G-->>C: 429 spend_cap_exceeded + Retry-After
+  else allowed: cost reserved
+    G->>P: POST /v1/messages (Anthropic format)
+    alt provider error or timeout
+      P-->>G: error / no answer in time
+      G-->>C: 502 upstream_error / 504 upstream_timeout
     else success
       P-->>G: 200 + token usage
-      G-->>C: 200 (OpenAI format)
+      Note over G: settle the actual cost,<br/>translate back to OpenAI format
+      G-->>C: 200 + X-ACT-Route, Server-Timing
     end
   end
-  G-)CT: usage event (async)
+  G-)CT: usage event, every 5 s (cost, tokens, trace_id, never the prompt)

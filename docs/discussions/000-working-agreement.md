@@ -60,6 +60,16 @@ ResilientGate prototype (Go LLM proxy with JSON self-healing and caching), but i
     - Only then: the milestone guide and code walkthrough (item 6), the website update (item 6), the
       resume facts (item 9), and the development log entry "Milestone N done".
 
+11. **Documentation standard** (added 2026-12-18 at the owner's request: "Docs is for comprehensive
+    explanation which when read with diagram can explain the full picture and then only code deep
+    dive is needed").
+    - Every flow is explained in **prose** in the guide ([`docs/guide/`](../guide/README.md)): the
+      diagram first, then a walk through it arrow by arrow — what happens, in what order, and *why it
+      was designed that way* — then failure behaviour, then a short map of where it lives in the code.
+    - Tables are for reference (settings, error codes), never a substitute for explanation.
+    - Discussions, HLDs and ADRs remain the **record** of decisions; the guide is the **explanation**
+      and links to them. Every build step updates the guide chapter it touches.
+
 ## Technology direction (agreed)
 
 | Area | Choice | Why |

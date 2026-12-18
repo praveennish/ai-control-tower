@@ -1,0 +1,34 @@
+flowchart TB
+  subgraph slow[" "]
+    direction LR
+    t2["POLICY PATH<br/>every 15 s, in the background"]
+    ops["Operator<br/>(UI or API)"]
+    ct["Control Tower<br/>+ PostgreSQL"]
+    snap["Signed policy bundle<br/>held in gateway memory"]
+  end
+  subgraph fast[" "]
+    direction LR
+    t1["REQUEST PATH<br/>every call, milliseconds"]
+    app["Bank app<br/>or agent"]
+    gw["AI Gateway<br/>checks in memory"]
+    prov["Model provider"]
+  end
+
+  app -->|"1 request"| gw
+  gw -->|"2 governed call"| prov
+  prov -.->|"3 answer"| gw
+  gw -.->|"4 answer"| app
+
+  ops -->|"A change: suspend,<br/>approve, revoke, cap"| ct
+  ct -->|"B signs a new version"| snap
+  snap -->|"C gateway pulls,<br/>verifies, swaps in"| gw
+  gw -->|"D usage and cost,<br/>every 5 s"| ct
+
+  classDef title fill:#1f2937,color:#ffffff,stroke:#1f2937
+  classDef req fill:#e8f1ff,stroke:#2563eb,stroke-width:2px
+  classDef pol fill:#eafaf0,stroke:#16a34a,stroke-width:2px
+  classDef ext fill:#fff4e5,stroke:#d97706,stroke-width:2px
+  class t1,t2 title
+  class app,gw req
+  class prov ext
+  class ops,ct,snap pol

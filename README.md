@@ -52,5 +52,6 @@ Diagrams: Mermaid sources in `docs/diagrams/src`, PNGs in `docs/diagrams/png`, r
 - [Architecture Decision Records](docs/adr/README.md)
 - [Scaffold and ADRs discussion](docs/discussions/004-scaffold-and-adrs.md)
 - [IBM control tower alignment (CN-001, closed)](docs/discussions/005-ibm-control-tower-alignment.md)
-- [Docs: start here](docs/README.md), [development log](docs/development-log.md) and [decision log](docs/decision-log.md)
+- [**How it works — the explained guide**](docs/guide/README.md) (start here)
+- [Docs index](docs/README.md), [development log](docs/development-log.md) and [decision log](docs/decision-log.md)
 - [Product brief for the website](docs/website/product-brief.md) (all milestones, with build status)
