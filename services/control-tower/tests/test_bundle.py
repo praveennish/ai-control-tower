@@ -58,6 +58,9 @@ def test_bundle_is_signed_and_contains_the_approved_catalog(api: Api) -> None:
             "model": "claude-sonnet-5-5",
             "supports_sampling": False,
             "supports_forced_tool_choice": False,
+            # USD 2 and 10 per million tokens = 2000 and 10000 nano-USD per token
+            "price_in_nano_usd_per_token": 2000,
+            "price_out_nano_usd_per_token": 10000,
         }
     ]
     [consumer] = payload["consumers"]

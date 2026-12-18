@@ -5,7 +5,7 @@ Unknown fields are rejected, as on the consumer API (C1).
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
@@ -17,6 +17,8 @@ DataClass = Literal["public", "internal", "confidential", "restricted"]
 Lifecycle = Literal["draft", "approved", "retired"]
 Name = Annotated[str, Field(min_length=1, max_length=128)]
 Owner = Annotated[str, Field(min_length=1, max_length=128)]
+CapUsd = Annotated[float, Field(ge=0, le=100_000)]
+Price = Annotated[float, Field(ge=0, le=10_000)]
 
 
 class Strict(BaseModel):
@@ -60,6 +62,7 @@ class ProviderIn(AssetIn):
     secret_ref: Annotated[str, Field(pattern=r"^[A-Za-z0-9_/.-]{1,256}$")]
     region: Annotated[str, Field(min_length=1, max_length=64)]
     resident: bool
+    daily_cap_usd: CapUsd | None = None
 
 
 class ProviderOut(AssetOut):
@@ -69,6 +72,13 @@ class ProviderOut(AssetOut):
     secret_ref: str
     region: str
     resident: bool
+    daily_cap_usd: float | None
+
+
+class CapUpdate(Strict):
+    """Change a provider's daily cap. `null` removes it (only if no priced model is approved)."""
+
+    daily_cap_usd: CapUsd | None
 
 
 class ModelIn(AssetIn):
@@ -76,8 +86,8 @@ class ModelIn(AssetIn):
     provider_id: Slug
     provider_model_id: Annotated[str, Field(min_length=1, max_length=128)]
     max_data_class: DataClass
-    price_in_per_mtok_usd: Annotated[float, Field(ge=0)]
-    price_out_per_mtok_usd: Annotated[float, Field(ge=0)]
+    price_in_per_mtok_usd: Price
+    price_out_per_mtok_usd: Price
     supports_sampling: bool
     supports_forced_tool_choice: bool
 
@@ -251,3 +261,55 @@ class SystemOut(Strict):
     signing_key_id: str
     signing_public_key: str
     gateways: list[GatewayStatus]
+
+
+class UsageEventIn(Strict):
+    """One provider call, as metered by the gateway. No prompt or reply content (C7)."""
+
+    seq: Annotated[int, Field(ge=1)]
+    request_id: Annotated[str, Field(min_length=1, max_length=64)]
+    consumer_id: Annotated[str, Field(min_length=1, max_length=64)]
+    alias: Annotated[str, Field(min_length=1, max_length=128)]
+    route_version: Annotated[int, Field(ge=1)]
+    provider_id: Annotated[str, Field(min_length=1, max_length=64)]
+    model: Annotated[str, Field(min_length=1, max_length=128)]
+    tokens_in: Annotated[int, Field(ge=0)]
+    tokens_out: Annotated[int, Field(ge=0)]
+    cost_nano_usd: Annotated[int, Field(ge=0)]
+    status: Annotated[int, Field(ge=100, le=599)]
+    latency_ms: Annotated[int, Field(ge=0)]
+    day: date
+    at: datetime
+
+
+class UsageBatchIn(Strict):
+    gateway_instance: Annotated[str, Field(pattern=r"^[A-Za-z0-9._:/-]{1,160}$")]
+    events: Annotated[list[UsageEventIn], Field(min_length=1, max_length=1000)]
+
+
+class UsageBatchOut(Strict):
+    accepted: int
+    duplicates: int
+    last_seq: int
+
+
+class ProviderSpend(Strict):
+    provider_id: str
+    daily_cap_usd: float | None
+    spent_usd: float
+    remaining_usd: float | None
+    requests: int
+
+
+class ConsumerSpend(Strict):
+    consumer_id: str
+    spent_usd: float
+    requests: int
+    tokens_in: int
+    tokens_out: int
+
+
+class SpendOut(Strict):
+    day: date
+    providers: list[ProviderSpend]
+    consumers: list[ConsumerSpend]

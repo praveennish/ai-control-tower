@@ -93,6 +93,22 @@ Every component is tested for:
 | Provider stopped → 502/504, never a hang; recovery | resilience | ✅ `it/test_provider_outage_is_an_upstream_error_not_a_hang` |
 | Gateway with the wrong public key never serves | security | ✅ `it/test_gateway_with_the_wrong_signing_key_never_serves` |
 
+### UC-4 Spend cap
+
+| Scenario | Kind | Test |
+|---|---|---|
+| Cap exactly reached passes; one nano-USD over refuses; zero cap refuses | boundary | ✅ `spend TestCapBoundaries` |
+| Priced model, no cap → refused (gateway) and not approvable (Control Tower) | fail closed | ✅ `TestPricedCallWithoutACapIsRefused`, `TestPricedRouteWithoutACapFailsClosed`, `test_priced_model_needs_a_capped_provider` |
+| 200 concurrent reservations / 40 concurrent paid requests never exceed the cap | concurrency | ✅ `TestConcurrentRequestsNeverExceedTheCap`, `TestConcurrentPaidRequestsStayUnderTheCap` |
+| 429 with `Retry-After` to Dubai midnight; provider not called; checked after route limits | negative | ✅ `TestSpendCapRefusesWithRetryAfterUntilDubaiMidnight`, `TestRouteLimitsAreCheckedBeforeSpend` |
+| Success charged actual usage; timeout charged worst case; error 0; unsent request released | edge | ✅ `TestCostIsSettledFromActualUsage`, `TestOutcomesAreChargedSafely`, `TestProviderFactoryFailureReleasesTheReservation` |
+| No double counting with acks; other gateways' acks ignored; undelivered events always count | correctness | ✅ `TestAcknowledgedEventsAreNotCountedTwice`, `TestOtherGatewaysAcksDoNotPruneOurEvents`, `TestUnsentEventsAreNeverPruned` |
+| Dubai midnight resets; a call across midnight is charged to its start day | edge | ✅ `TestDubaiDayAndReset`, `TestNewDayStartsFromZero`, `TestCallAcrossMidnightIsChargedToItsStartDay`, `test_dubai_day_boundaries` |
+| Usage delivered in order, retried, flushed at shutdown; ingestion idempotent | reliability | ✅ `TestFlusherDeliversInOrderAndRetries`, `TestFlusherRunFlushesOnShutdown`, `test_usage_events_are_stored_once` |
+| Bad usage events refused (negative cost, prompt field, bad day, batch sizes) | negative | ✅ `test_invalid_usage_is_refused`, `test_batch_size_limits` |
+| Bundle spend section: caps, today only, acks; uncapped providers absent | contract | ✅ `test_bundle_carries_caps_today_spend_and_acks`, contract fixture |
+| Real stack: cap reached → 429; counted ≤ cap; free aliases unaffected; raising the cap takes effect; every call metered | integration | ✅ `it/test_2_spend.py` |
+
 ### UC-6 Kill switch
 
 | Scenario | Kind | Test |

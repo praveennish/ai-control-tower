@@ -9,6 +9,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -25,6 +27,7 @@ import (
 	"github.com/praveennish/ai-control-tower/gateway/internal/httpapi"
 	"github.com/praveennish/ai-control-tower/gateway/internal/provider"
 	"github.com/praveennish/ai-control-tower/gateway/internal/provider/anthropic"
+	"github.com/praveennish/ai-control-tower/gateway/internal/spend"
 )
 
 // version is overwritten at build time:
@@ -75,8 +78,25 @@ func run(logger *slog.Logger) error {
 	logger.Info("policy source configured", "event", "bundle.source", "control_tower", cfg.ControlTowerURL,
 		"key_id", verifier.KeyID(), "gateway_id", cfg.GatewayID)
 
+	// The instance name adds a per-start suffix to the gateway ID, so usage-event sequence numbers
+	// never collide with those sent before a restart.
+	ledger := spend.NewLedger(cfg.GatewayID+"/"+randomSuffix(), time.Now)
+	flusher := &spend.Flusher{
+		BaseURL: cfg.ControlTowerURL,
+		Token:   cfg.ControlTowerTok,
+		Ledger:  ledger,
+		Client:  &http.Client{Timeout: 10 * time.Second},
+		Log:     logger,
+	}
+	flushDone := make(chan struct{})
+	go func() {
+		flusher.Run(ctx, cfg.UsageFlush)
+		close(flushDone)
+	}()
+
 	handler := &httpapi.Handler{
 		Store:           store,
+		Spend:           ledger,
 		Providers:       newProviderFactory(os.Getenv),
 		Log:             logger,
 		Now:             time.Now,
@@ -116,6 +136,7 @@ func run(logger *slog.Logger) error {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("shutdown: %w", err)
 	}
+	<-flushDone // the flusher makes a last delivery attempt once ctx is cancelled
 	logger.Info("gateway stopped", "event", "server.stopped")
 	return nil
 }
@@ -132,4 +153,11 @@ func newProviderFactory(getenv func(string) string) httpapi.ProviderFactory {
 		}
 		return &anthropic.Client{BaseURL: p.BaseURL, APIKey: key, HTTP: httpClient}, nil
 	}
+}
+
+// randomSuffix returns 8 random hex characters.
+func randomSuffix() string {
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }

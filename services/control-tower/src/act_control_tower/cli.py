@@ -117,7 +117,36 @@ def _seed(sessionmaker: Any, mock_base_url: str) -> dict[str, str]:
                 **owned,
             )
         )
+        # A second mock that *charges* like a paid model, with a small cap, so the spend cap can be
+        # shown without real spend (UC-4).
+        session.add(
+            Provider(
+                id="mock-paid",
+                type="mock",
+                base_url=mock_base_url,
+                secret_ref="MOCK_PROVIDER_API_KEY",  # noqa: S106 - the name of a variable, not a secret
+                region="local",
+                resident=True,
+                daily_cap_usd=0.05,
+                owner="platform-lead",
+                **owned,
+            )
+        )
         session.flush()
+        session.add(
+            Model(
+                id="claude-opus-5-5-priced",
+                provider_id="mock-paid",
+                provider_model_id="claude-opus-5-5",
+                max_data_class="internal",
+                price_in_per_mtok_usd=4.0,
+                price_out_per_mtok_usd=20.0,
+                supports_sampling=False,
+                supports_forced_tool_choice=False,
+                owner="platform-lead",
+                **owned,
+            )
+        )
         for model_id, forced in (("claude-sonnet-5-5", False), ("claude-haiku-5-5", True)):
             session.add(
                 Model(
@@ -137,6 +166,7 @@ def _seed(sessionmaker: Any, mock_base_url: str) -> dict[str, str]:
         for route_id, alias, model_id, max_tokens, default in (
             ("route-bank-chat-standard", "bank-chat-standard", "claude-sonnet-5-5", 4096, 512),
             ("route-bank-chat-fast", "bank-chat-fast", "claude-haiku-5-5", 2048, 256),
+            ("route-bank-chat-premium", "bank-chat-premium", "claude-opus-5-5-priced", 4096, 512),
         ):
             session.add(
                 Route(
@@ -156,7 +186,7 @@ def _seed(sessionmaker: Any, mock_base_url: str) -> dict[str, str]:
                 "dispute-assistant",
                 "Card dispute assistant (synthetic)",
                 "cards-platform",
-                ["bank-chat-fast", "bank-chat-standard"],
+                ["bank-chat-fast", "bank-chat-premium", "bank-chat-standard"],
             ),
             ("branch-faq-bot", "Branch FAQ bot (synthetic)", "retail-digital", ["bank-chat-fast"]),
         ):

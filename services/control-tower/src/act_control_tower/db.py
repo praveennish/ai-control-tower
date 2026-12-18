@@ -6,11 +6,13 @@ drifts from its migration fails CI.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, ClassVar
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -62,6 +64,8 @@ class Provider(Audited, Base):
     secret_ref: Mapped[str] = mapped_column(String(256))
     region: Mapped[str] = mapped_column(String(64))
     resident: Mapped[bool]
+    # Hard daily cap for paid providers (L4, UC-4). Required before a priced model is approved.
+    daily_cap_usd: Mapped[float | None]
 
 
 class Model(Audited, Base):
@@ -177,6 +181,33 @@ class AuditEvent(Base):
     asset_kind: Mapped[str] = mapped_column(String(32))
     asset_id: Mapped[str] = mapped_column(String(64))
     detail: Mapped[dict[str, Any]]
+
+
+class UsageEvent(Base):
+    """One provider call, metered by a gateway (H1 foundation). Never prompt or reply text."""
+
+    __tablename__ = "usage_events"
+    __table_args__ = (
+        UniqueConstraint("gateway_instance", "seq"),
+        Index("ix_usage_events_day_provider", "day", "provider_id"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    gateway_instance: Mapped[str] = mapped_column(String(160))
+    seq: Mapped[int] = mapped_column(BigInteger)
+    request_id: Mapped[str] = mapped_column(String(64))
+    consumer_id: Mapped[str] = mapped_column(String(64))
+    alias: Mapped[str] = mapped_column(String(128))
+    route_version: Mapped[int]
+    provider_id: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(128))
+    tokens_in: Mapped[int]
+    tokens_out: Mapped[int]
+    cost_nano_usd: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[int]
+    latency_ms: Mapped[int]
+    day: Mapped[date] = mapped_column(Date)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class CatalogState(Base):

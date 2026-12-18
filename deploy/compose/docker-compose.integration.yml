@@ -7,6 +7,7 @@ services:
       GATEWAY_BUNDLE_REFRESH: 2s
       POLICY_MAX_STALENESS: 12s
       GATEWAY_PROVIDER_TIMEOUT: 3s
+      GATEWAY_USAGE_FLUSH: 1s
 
   # A second gateway that trusts the wrong signing key (32 zero bytes, a public value, not a secret).
   # It must never become ready or serve traffic.

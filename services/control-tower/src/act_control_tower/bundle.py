@@ -7,13 +7,22 @@ the gateway (A2). The payload shape is schema version 1; the Go gateway decodes 
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from act_control_tower.db import CatalogState, Consumer, Provider, Route, RouteTarget, Suspension
+from act_control_tower.db import (
+    CatalogState,
+    Consumer,
+    Provider,
+    Route,
+    RouteTarget,
+    Suspension,
+    UsageEvent,
+)
+from act_control_tower.money import dubai_day, nano_per_token, usd_to_nano
 
 SCHEMA_VERSION = 1
 APPROVED = "approved"
@@ -55,6 +64,8 @@ def build_payload(session: Session, *, profile: str, issued_at: datetime) -> dic
                 "model": t.model.provider_model_id,
                 "supports_sampling": t.model.supports_sampling,
                 "supports_forced_tool_choice": t.model.supports_forced_tool_choice,
+                "price_in_nano_usd_per_token": nano_per_token(t.model.price_in_per_mtok_usd),
+                "price_out_nano_usd_per_token": nano_per_token(t.model.price_out_per_mtok_usd),
             }
             for t in route.targets
             if t.model.lifecycle_state == APPROVED and t.model.provider_id in providers
@@ -110,6 +121,7 @@ def build_payload(session: Session, *, profile: str, issued_at: datetime) -> dic
 
     return {
         "kind": "bundle",
+        "spend": spend_section(session, issued_at),
         "schema_version": SCHEMA_VERSION,
         "version": catalog_version(session),
         "issued_at": utc_iso(issued_at),
@@ -118,6 +130,46 @@ def build_payload(session: Session, *, profile: str, issued_at: datetime) -> dic
         "routes": routes,
         "consumers": consumers,
         "suspensions": suspensions,
+    }
+
+
+def spend_section(session: Session, issued_at: datetime) -> dict[str, Any]:
+    """Today's authoritative spend per capped provider, and which usage events it already counts.
+
+    `acks` tells each gateway instance the last event sequence number included in `spent_nano_usd`,
+    so the gateway adds only its newer, not-yet-counted costs on top (no double counting).
+    """
+    day = dubai_day(issued_at)
+    capped = session.execute(
+        select(Provider.id, Provider.daily_cap_usd).where(
+            Provider.lifecycle_state == APPROVED, Provider.daily_cap_usd.is_not(None)
+        )
+    ).all()
+    spent = dict(
+        session.execute(
+            select(UsageEvent.provider_id, func.coalesce(func.sum(UsageEvent.cost_nano_usd), 0))
+            .where(UsageEvent.day == day)
+            .group_by(UsageEvent.provider_id)
+        ).all()
+    )
+    acks = dict(
+        session.execute(
+            select(UsageEvent.gateway_instance, func.max(UsageEvent.seq))
+            .where(UsageEvent.day >= day - timedelta(days=1))
+            .group_by(UsageEvent.gateway_instance)
+        ).all()
+    )
+    return {
+        "day": day.isoformat(),
+        "providers": {
+            provider_id: {
+                "cap_nano_usd": usd_to_nano(cap),
+                "spent_nano_usd": int(spent.get(provider_id, 0)),
+            }
+            for provider_id, cap in capped
+            if cap is not None
+        },
+        "acks": {instance: int(seq) for instance, seq in acks.items()},
     }
 
 

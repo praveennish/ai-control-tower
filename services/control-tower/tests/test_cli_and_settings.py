@@ -39,7 +39,14 @@ def test_seed_demo_builds_a_servable_catalog(engine: Engine, database_url: str) 
     assert set(keys) == {"dispute-assistant", "branch-faq-bot"}
     with Session(engine) as session:
         payload = build_payload(session, profile="dev", issued_at=datetime.now(UTC))
-    assert {r["alias"] for r in payload["routes"]} == {"bank-chat-standard", "bank-chat-fast"}
+    assert {r["alias"] for r in payload["routes"]} == {
+        "bank-chat-standard",
+        "bank-chat-fast",
+        "bank-chat-premium",
+    }
+    assert payload["spend"]["providers"] == {
+        "mock-paid": {"cap_nano_usd": 50_000_000, "spent_nano_usd": 0}
+    }
     by_id = {c["id"]: c for c in payload["consumers"]}
     assert by_id["branch-faq-bot"]["entitled_aliases"] == ["bank-chat-fast"]
     assert by_id["dispute-assistant"]["key_hashes"] == [
@@ -51,7 +58,11 @@ def test_seed_demo_builds_a_servable_catalog(engine: Engine, database_url: str) 
 
 def test_seeded_catalog_is_visible_through_the_api(api: Api, database_url: str) -> None:
     seed_demo(database_url, "http://mock-provider:8002")
-    assert [r["alias"] for r in api.get("/routes")] == ["bank-chat-fast", "bank-chat-standard"]
+    assert [r["alias"] for r in api.get("/routes")] == [
+        "bank-chat-fast",
+        "bank-chat-premium",
+        "bank-chat-standard",
+    ]
     assert api.get("/audit-events")[0]["actor"] == "seed-demo"
 
 

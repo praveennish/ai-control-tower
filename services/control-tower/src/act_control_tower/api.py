@@ -10,12 +10,13 @@ from __future__ import annotations
 import hashlib
 import secrets
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -36,14 +37,18 @@ from act_control_tower.db import (
     RouteTarget,
     Suspension,
     Team,
+    UsageEvent,
     utcnow,
 )
+from act_control_tower.money import nano_to_usd, today
 from act_control_tower.schemas import (
     AgentIn,
     AgentOut,
     AuditEventOut,
+    CapUpdate,
     ConsumerIn,
     ConsumerOut,
+    ConsumerSpend,
     EntitlementsUpdate,
     GatewayStatus,
     KeyIssued,
@@ -55,14 +60,18 @@ from act_control_tower.schemas import (
     ModelOut,
     ProviderIn,
     ProviderOut,
+    ProviderSpend,
     RouteIn,
     RouteOut,
     RouteUpdate,
+    SpendOut,
     SuspensionIn,
     SuspensionOut,
     SystemOut,
     TeamIn,
     TeamOut,
+    UsageBatchIn,
+    UsageBatchOut,
 )
 from act_control_tower.security import Actor, Admin, GatewayCaller
 from act_control_tower.signing import Signer
@@ -184,6 +193,13 @@ def _check_mcp(session: Session, body: McpServerIn) -> dict[str, Any]:
 def _approve_model(session: Session, model: Model) -> None:
     if model.provider.lifecycle_state != APPROVED:
         raise unprocessable(f"provider '{model.provider_id}' must be approved first")
+    priced = model.price_in_per_mtok_usd > 0 or model.price_out_per_mtok_usd > 0
+    if priced and model.provider.daily_cap_usd is None:
+        # No cap, no paid traffic (L4, UC-4): a priced model needs a capped provider.
+        raise unprocessable(
+            f"provider '{model.provider_id}' needs a daily_cap_usd before a priced model is "
+            "approved"
+        )
 
 
 def _no_check(session: Session, row: Any) -> None:
@@ -263,6 +279,30 @@ asset_routes("providers", "provider", Provider, ProviderIn, ProviderOut, _check_
 asset_routes("models", "model", Model, ModelIn, ModelOut, _check_model, _approve_model)
 asset_routes("agents", "agent", Agent, AgentIn, AgentOut, _check_agent)
 asset_routes("mcp-servers", "mcp_server", McpServer, McpServerIn, McpServerOut, _check_mcp)
+
+
+@router.put("/providers/{provider_id}/cap", response_model=ProviderOut, tags=["spend"])
+def set_cap(provider_id: str, body: CapUpdate, session: DB, actor: Actor) -> Provider:
+    """Change a provider's daily cap (L4). It reaches every gateway at the next poll."""
+    provider = get_or_404(session, Provider, provider_id)
+    if body.daily_cap_usd is None:
+        priced = session.scalars(
+            select(Model).where(
+                Model.provider_id == provider_id,
+                Model.lifecycle_state == APPROVED,
+                (Model.price_in_per_mtok_usd > 0) | (Model.price_out_per_mtok_usd > 0),
+            )
+        ).first()
+        if priced is not None:
+            raise unprocessable(f"approved priced model '{priced.id}' needs this provider's cap")
+    before = provider.daily_cap_usd
+    provider.daily_cap_usd = body.daily_cap_usd
+    touch(provider, actor)
+    record(
+        session, actor, "set_cap", "provider", provider_id, before=before, after=body.daily_cap_usd
+    )
+    session.commit()
+    return provider
 
 
 # --- routes (alias → targets, versioned) ------------------------------------------------------
@@ -590,6 +630,89 @@ def get_bundle(
     _note_poll(session, gateway_id, version, 200, now)
     response.headers["ETag"] = etag
     return signer.sign(payload).envelope()
+
+
+@router.post("/gateway/usage-events", response_model=UsageBatchOut, tags=["gateway"])
+def ingest_usage(body: UsageBatchIn, session: DB, _: GatewayCaller) -> UsageBatchOut:
+    """Usage events from a gateway (UC-4 steps 7 and 8). Idempotent: an event already stored (same
+    gateway instance and sequence number) is ignored, so the gateway can safely resend a batch."""
+    rows = [
+        {**event.model_dump(), "gateway_instance": body.gateway_instance, "received_at": utcnow()}
+        for event in body.events
+    ]
+    inserted = session.execute(
+        pg_insert(UsageEvent)
+        .values(rows)
+        .on_conflict_do_nothing(index_elements=["gateway_instance", "seq"])
+        .returning(UsageEvent.cost_nano_usd)
+    ).all()
+    if any(cost > 0 for (cost,) in inserted):
+        # Spend changed: raise the bundle version so every gateway gets the new totals.
+        session.execute(
+            update(CatalogState)
+            .where(CatalogState.id == 1)
+            .values(version=CatalogState.version + 1)
+        )
+    session.commit()
+    return UsageBatchOut(
+        accepted=len(inserted),
+        duplicates=len(rows) - len(inserted),
+        last_seq=max(event.seq for event in body.events),
+    )
+
+
+@router.get("/spend", response_model=SpendOut, tags=["spend"])
+def spend(session: DB, _: Admin, day: Annotated[date | None, Query()] = None) -> SpendOut:
+    """Spend for one Asia/Dubai day (default today): per provider against its cap, per consumer."""
+    the_day = day or today()
+    by_provider = {
+        row.provider_id: row
+        for row in session.execute(
+            select(
+                UsageEvent.provider_id,
+                func.sum(UsageEvent.cost_nano_usd).label("cost"),
+                func.count().label("requests"),
+            )
+            .where(UsageEvent.day == the_day)
+            .group_by(UsageEvent.provider_id)
+        )
+    }
+    providers = []
+    for provider in session.scalars(select(Provider).order_by(Provider.id)):
+        row = by_provider.get(provider.id)
+        spent = nano_to_usd(int(row.cost)) if row else 0.0
+        cap = provider.daily_cap_usd
+        providers.append(
+            ProviderSpend(
+                provider_id=provider.id,
+                daily_cap_usd=cap,
+                spent_usd=spent,
+                remaining_usd=None if cap is None else max(cap - spent, 0.0),
+                requests=int(row.requests) if row else 0,
+            )
+        )
+    consumers = [
+        ConsumerSpend(
+            consumer_id=row.consumer_id,
+            spent_usd=nano_to_usd(int(row.cost)),
+            requests=int(row.requests),
+            tokens_in=int(row.tokens_in),
+            tokens_out=int(row.tokens_out),
+        )
+        for row in session.execute(
+            select(
+                UsageEvent.consumer_id,
+                func.sum(UsageEvent.cost_nano_usd).label("cost"),
+                func.count().label("requests"),
+                func.sum(UsageEvent.tokens_in).label("tokens_in"),
+                func.sum(UsageEvent.tokens_out).label("tokens_out"),
+            )
+            .where(UsageEvent.day == the_day)
+            .group_by(UsageEvent.consumer_id)
+            .order_by(UsageEvent.consumer_id)
+        )
+    ]
+    return SpendOut(day=the_day, providers=providers, consumers=consumers)
 
 
 def _note_poll(

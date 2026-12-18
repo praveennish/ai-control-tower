@@ -61,6 +61,9 @@ curl -s localhost:8000/api/v1/suspensions -H "Authorization: Bearer $CT_ADMIN_TO
 
 Every change needs `X-Acting-User` (the person acting through the UI); it goes to the audit log.
 
+Spend: `GET /api/v1/spend` (today, or `?day=YYYY-MM-DD`, Asia/Dubai) shows spend per provider against
+its cap and per consumer. `PUT /api/v1/providers/{id}/cap` changes a cap; gateways apply it within one poll.
+
 ## Tests
 
 The tests need PostgreSQL. Point `ACT_TEST_DATABASE_URL` at an empty database (the default is

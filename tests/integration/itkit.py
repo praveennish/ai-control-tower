@@ -115,6 +115,11 @@ class World:
     def fast(self) -> str:
         return self.name("fast")
 
+    @property
+    def premium(self) -> str:
+        """A priced alias on a capped provider (the mock, charging like a paid model)."""
+        return self.name("premium")
+
     def ct(self, method: str, path: str, body: Any = None) -> Response:
         headers = {
             "Authorization": f"Bearer {self.stack.admin_token}",

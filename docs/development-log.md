@@ -55,6 +55,12 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | **Test hardening** (owner request) | Added edge, negative, boundary, fuzz and concurrency tests across all services; Go cases 120 → 259, Python tests 134 → 181; coverage Go 93%, Python 99%, both gated at 80% in CI; short fuzz runs in CI. **Found and fixed 2 real bugs:** a JSON `null` body got the wrong error, and two simultaneous suspensions of the same asset could both succeed (now a database unique index, migration 0002). Also added a test that models and migrations never drift. **Definition of done** agreed: a milestone is done only when every test level passes, including integration and performance. | Tests now prove the edge cases, not just the happy path | [test strategy](testing/test-strategy.md), [working agreement](discussions/000-working-agreement.md) item 10 |
 | **CN-004, ADR-0028; integration suite** | `expires_at` removed from UC-3. Integration tests run against the real Docker Compose stack in CI; k6 chosen for performance. **25 integration tests built**: OpenAI SDK end to end, every kill-switch kind, key issue and revocation, route versions, audit, and outages of the Control Tower (N5), the database and the provider, plus the wrong-key gateway. | Every check that was done by hand is now automated and runs on every push | [ADR-0028](adr/0028-integration-tests-on-the-compose-stack-and-k6-for-performance.md), [test strategy](testing/test-strategy.md) |
 
+## 2026-12-18 — Day 4: the spend cap
+
+| Step | What happened | Why it matters | Read |
+|---|---|---|---|
+| **Phase 5, step 5: spend cap** | The gateway reserves the worst-case cost before a paid call, refuses with `429 spend_cap_exceeded` at the cap (`Retry-After` to Dubai midnight), settles the actual cost, and meters every call. The Control Tower ingests usage idempotently, holds per-provider caps, signs today's spend into the bundle, and shows spend per provider and consumer. Money is exact (integer nano-USD). On the real stack, a USD 0.002 cap allowed 4 requests, then 429; USD 0.001528 counted. 200 concurrent reservations never exceeded the cap. | A hard cost control a bank can trust, demonstrated at zero cost | [010](discussions/010-spend-cap.md) |
+
 ---
 
 ## Milestone 1 build plan
@@ -65,8 +71,8 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | 2 | Mock provider (Anthropic Messages subset, configurable faults) | **Done** (2026-12-11) |
 | 3 | Gateway core: auth, routing, Anthropic adapter, error mapping | **Done** (2026-12-11) |
 | 4 | Control Tower: catalog, consumer keys, signed bundle, suspensions | **Done** (2026-12-11) |
-| 5 | Spend cap (reservation and settlement) | Next |
-| 6 | Telemetry: OTel traces, metrics, logs, Grafana dashboards | Planned |
+| 5 | Spend cap (reservation and settlement) | **Done** (2026-12-18) |
+| 6 | Telemetry: OTel traces, metrics, logs, Grafana dashboards | Next |
 | 7 | Terraform and the first cloud run (only after cost approval) | Planned |
 
 When Milestone 1 is complete, a beginner-friendly guide goes into `docs/milestone1/` (see the working agreement).

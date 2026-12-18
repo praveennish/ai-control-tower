@@ -18,6 +18,7 @@ import (
 	"github.com/praveennish/ai-control-tower/gateway/internal/auth"
 	"github.com/praveennish/ai-control-tower/gateway/internal/bundle"
 	"github.com/praveennish/ai-control-tower/gateway/internal/provider"
+	"github.com/praveennish/ai-control-tower/gateway/internal/spend"
 )
 
 const (
@@ -52,6 +53,7 @@ type env struct {
 	bundle   *bundle.Bundle
 	now      *time.Time
 	logs     *bytes.Buffer
+	ledger   *spend.Ledger
 }
 
 func newEnv(t *testing.T, edit func(b *bundle.Bundle)) *env {
@@ -79,6 +81,7 @@ func newEnv(t *testing.T, edit func(b *bundle.Bundle)) *env {
 			{ID: "app-alpha", KeyHashes: []string{auth.HashKey(goodKey)}, EntitledAliases: []string{alias, "bank-chat-sampling"}},
 			{ID: "app-beta", KeyHashes: []string{auth.HashKey(otherKey)}, EntitledAliases: []string{"bank-chat-sampling"}},
 		},
+		Spend: bundle.Spend{Day: spend.Day(t0), Providers: map[string]bundle.ProviderSpend{}},
 	}
 	if edit != nil {
 		edit(e.bundle)
@@ -87,8 +90,10 @@ func newEnv(t *testing.T, edit func(b *bundle.Bundle)) *env {
 	if err := e.store.Install(e.bundle); err != nil {
 		t.Fatalf("test bundle invalid: %v", err)
 	}
+	e.ledger = spend.NewLedger("gw-test/1", clock)
 	h := &Handler{
 		Store: e.store,
+		Spend: e.ledger,
 		Providers: func(string, bundle.Provider) (provider.Client, error) {
 			return e.provider, nil
 		},
@@ -102,7 +107,23 @@ func newEnv(t *testing.T, edit func(b *bundle.Bundle)) *env {
 	return e
 }
 
+// handlerWithProviders builds a second handler on the same store and ledger with another
+// provider factory.
+func (e *env) handlerWithProviders(f ProviderFactory) http.Handler {
+	h := &Handler{
+		Store: e.store, Spend: e.ledger, Providers: f, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return *e.now }, MaxBodyBytes: 1 << 20, ProviderTimeout: time.Second,
+		RetryAfter: 15 * time.Second,
+	}
+	return h.Routes()
+}
+
 func (e *env) do(t *testing.T, method, path, key, body string, headers ...string) *httptest.ResponseRecorder {
+	t.Helper()
+	return e.doWith(t, e.handler, method, path, key, body, headers...)
+}
+
+func (e *env) doWith(t *testing.T, h http.Handler, method, path, key, body string, headers ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if key != "" {
@@ -112,7 +133,7 @@ func (e *env) do(t *testing.T, method, path, key, body string, headers ...string
 		req.Header.Set(headers[i], headers[i+1])
 	}
 	rec := httptest.NewRecorder()
-	e.handler.ServeHTTP(rec, req)
+	h.ServeHTTP(rec, req)
 	return rec
 }
 
@@ -290,7 +311,7 @@ func TestProviderFailures(t *testing.T) {
 func TestMissingProviderSecretIsAnUpstreamError(t *testing.T) {
 	e := newEnv(t, nil)
 	h := &Handler{
-		Store: e.store, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return t0 },
+		Store: e.store, Spend: e.ledger, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return t0 },
 		MaxBodyBytes: 1 << 20, ProviderTimeout: time.Second, RetryAfter: time.Second,
 		Providers: func(string, bundle.Provider) (provider.Client, error) { return nil, errors.New("no key") },
 	}

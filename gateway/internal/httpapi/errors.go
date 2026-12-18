@@ -19,6 +19,7 @@ var (
 	errInvalidAPIKey         = apiError{http.StatusUnauthorized, "authentication_error", "invalid_api_key"}
 	errAssetSuspended        = apiError{http.StatusForbidden, "permission_error", "asset_suspended"}
 	errModelNotFound         = apiError{http.StatusNotFound, "not_found_error", "model_not_found"}
+	errSpendCapExceeded      = apiError{http.StatusTooManyRequests, "rate_limit_error", "spend_cap_exceeded"}
 	errUpstream              = apiError{http.StatusBadGateway, "api_error", "upstream_error"}
 	errGovernanceUnavailable = apiError{http.StatusServiceUnavailable, "governance_error", "governance_unavailable"}
 	errUpstreamTimeout       = apiError{http.StatusGatewayTimeout, "api_error", "upstream_timeout"}

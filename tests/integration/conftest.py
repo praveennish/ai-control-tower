@@ -81,7 +81,54 @@ def world(stack: Stack) -> Iterator[World]:
             | owned,
         )
         w.ok("POST", f"/routes/{w.name(route)}/approve")
-    for consumer, aliases in (("disputes", [w.standard, w.fast]), ("faq", [w.fast])):
+    # A priced route on a capped provider: the mock, charging USD 1 / 10 per million tokens, with a
+    # USD 0.002 daily cap, so a handful of requests reach the cap (UC-4) at no real cost.
+    paid = w.name("paid")
+    w.ok(
+        "POST",
+        "/providers",
+        {
+            "id": paid,
+            "type": "mock",
+            "base_url": stack.mock_url_for_gateway,
+            "secret_ref": "MOCK_PROVIDER_API_KEY",
+            "region": "local",
+            "resident": True,
+            "daily_cap_usd": 0.002,
+        }
+        | owned,
+    )
+    w.ok("POST", f"/providers/{paid}/approve")
+    w.ok(
+        "POST",
+        "/models",
+        {
+            "id": w.name("opus"),
+            "provider_id": paid,
+            "provider_model_id": "claude-opus-5-5",
+            "max_data_class": "internal",
+            "price_in_per_mtok_usd": 1,
+            "price_out_per_mtok_usd": 10,
+            "supports_sampling": False,
+            "supports_forced_tool_choice": False,
+        }
+        | owned,
+    )
+    w.ok("POST", f"/models/{w.name('opus')}/approve")
+    w.ok(
+        "POST",
+        "/routes",
+        {
+            "id": w.name("route-premium"),
+            "alias": w.premium,
+            "max_tokens": 512,
+            "default_max_tokens": 64,
+            "targets": [w.name("opus")],
+        }
+        | owned,
+    )
+    w.ok("POST", f"/routes/{w.name('route-premium')}/approve")
+    for consumer, aliases in (("disputes", [w.standard, w.fast, w.premium]), ("faq", [w.fast])):
         w.ok(
             "POST",
             "/consumers",

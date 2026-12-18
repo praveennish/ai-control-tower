@@ -46,7 +46,7 @@ client.chat.completions.create(
 
 | Demo consumer | Aliases |
 |---|---|
-| dispute-assistant | `bank-chat-standard` (Sonnet route), `bank-chat-fast` (Haiku route) |
+| dispute-assistant | `bank-chat-standard` (Sonnet route), `bank-chat-fast` (Haiku route), `bank-chat-premium` (priced, USD 0.05 daily cap: call it repeatedly to see `429 spend_cap_exceeded`) |
 | branch-faq-bot | `bank-chat-fast` |
 
 Try `[mock:status=529]` or `[mock:latency=70000]` in a message to see `502` and `504`.
@@ -66,6 +66,7 @@ take effect within 15 s.
 | `POLICY_MAX_STALENESS` | `5m` | No verified bundle or heartbeat for longer → fail closed with 503 (D-001) |
 | `GATEWAY_PROVIDER_TIMEOUT` | `60s` | Then `504 upstream_timeout` |
 | `GATEWAY_MAX_BODY_BYTES` | `1048576` | Larger bodies → 400 |
+| `GATEWAY_USAGE_FLUSH` | `5s` | How often usage events (cost, tokens; no prompt text) go to the Control Tower |
 | *provider `secret_ref`* | — | The bundle names an environment variable holding each provider's key |
 
 ## Packages
@@ -79,4 +80,5 @@ take effect within 15 s.
 | `internal/provider` | Neutral provider interface; `anthropic/` is the Messages API adapter |
 | `internal/httpapi` | Handlers in the contract's check order, error envelope, request IDs, access log |
 | `internal/config` | Environment settings, fail fast |
-| `internal/spend`, `internal/telemetry` | Steps 5 and 6 |
+| `internal/spend` | Spend cap: reservation, settlement, usage events and their delivery (UC-4) |
+| `internal/telemetry` | Step 6 |

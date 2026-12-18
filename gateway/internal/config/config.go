@@ -21,6 +21,7 @@ type Config struct {
 	MaxStaleness    time.Duration // POLICY_MAX_STALENESS: D-001
 	ProviderTimeout time.Duration // GATEWAY_PROVIDER_TIMEOUT: then 504 upstream_timeout
 	MaxBodyBytes    int64         // GATEWAY_MAX_BODY_BYTES
+	UsageFlush      time.Duration // GATEWAY_USAGE_FLUSH: how often usage events go to the Control Tower
 }
 
 // Load reads the configuration. getenv is os.Getenv in production and a map lookup in tests;
@@ -58,6 +59,7 @@ func Load(getenv func(string) string, hostname string) (*Config, error) {
 		MaxStaleness:    dur("POLICY_MAX_STALENESS", "5m"),
 		ProviderTimeout: dur("GATEWAY_PROVIDER_TIMEOUT", "60s"),
 		MaxBodyBytes:    num("GATEWAY_MAX_BODY_BYTES", "1048576"),
+		UsageFlush:      dur("GATEWAY_USAGE_FLUSH", "5s"),
 	}
 	for name, value := range map[string]string{
 		"GATEWAY_CT_URL": cfg.ControlTowerURL, "GATEWAY_CT_TOKEN": cfg.ControlTowerTok,

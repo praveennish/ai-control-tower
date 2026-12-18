@@ -42,6 +42,23 @@ type Bundle struct {
 	Routes        []Route             `json:"routes"`
 	Consumers     []Consumer          `json:"consumers"`
 	Suspensions   []Suspension        `json:"suspensions"`
+	Spend         Spend               `json:"spend"`
+}
+
+// Spend is the Control Tower's authoritative spend for one Asia/Dubai day (UC-4).
+type Spend struct {
+	Day string `json:"day"` // YYYY-MM-DD, Asia/Dubai
+	// Providers lists every capped provider. A priced model whose provider is missing here is
+	// treated as having a cap of zero (fail closed).
+	Providers map[string]ProviderSpend `json:"providers"`
+	// Acks maps a gateway instance to the last usage-event sequence number counted in SpentNano.
+	Acks map[string]int64 `json:"acks"`
+}
+
+// ProviderSpend is one provider's cap and today's counted spend, in nano-USD (10^-9 USD).
+type ProviderSpend struct {
+	CapNano   int64 `json:"cap_nano_usd"`
+	SpentNano int64 `json:"spent_nano_usd"`
 }
 
 // Provider is an approved model provider endpoint.
@@ -74,7 +91,13 @@ type Target struct {
 	Model                    string `json:"model"`
 	SupportsSampling         bool   `json:"supports_sampling"`
 	SupportsForcedToolChoice bool   `json:"supports_forced_tool_choice"`
+	// Prices in nano-USD per token (USD per million tokens x 1000), rounded up by the Control Tower.
+	PriceInNano  int64 `json:"price_in_nano_usd_per_token"`
+	PriceOutNano int64 `json:"price_out_nano_usd_per_token"`
 }
+
+// Priced reports whether calls to this target cost money and so fall under the spend cap.
+func (t *Target) Priced() bool { return t.PriceInNano > 0 || t.PriceOutNano > 0 }
 
 // Consumer is an onboarded application (UC-2). Only SHA-256 hashes of its keys are stored.
 type Consumer struct {
@@ -155,6 +178,9 @@ func (b *Bundle) Validate() error {
 			if t.Model == "" {
 				add("routes[%d].targets[%d]: model is required", i, j)
 			}
+			if t.PriceInNano < 0 || t.PriceOutNano < 0 {
+				add("routes[%d].targets[%d]: prices must be >= 0", i, j)
+			}
 		}
 	}
 
@@ -176,6 +202,14 @@ func (b *Bundle) Validate() error {
 		}
 	}
 
+	if _, err := time.Parse(time.DateOnly, b.Spend.Day); err != nil {
+		add("spend.day %q is not a YYYY-MM-DD date", b.Spend.Day)
+	}
+	for id, ps := range b.Spend.Providers {
+		if ps.CapNano < 0 || ps.SpentNano < 0 {
+			add("spend.providers[%q]: cap and spent must be >= 0", id)
+		}
+	}
 	for i, s := range b.Suspensions {
 		switch s.Kind {
 		case KindGlobal:

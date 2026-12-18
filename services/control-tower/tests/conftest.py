@@ -102,6 +102,7 @@ class Api:
                 "secret_ref": "MOCK_PROVIDER_API_KEY",
                 "region": "local",
                 "resident": True,
+                "daily_cap_usd": 5.0,
             }
             | owned,
         )

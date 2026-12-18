@@ -32,6 +32,10 @@ func TestValidateCoversEveryRule(t *testing.T) {
 		{"duplicate consumer", func(b *Bundle) { b.Consumers = append(b.Consumers, Consumer{ID: "app-1"}) }, "missing or not unique"},
 		{"uppercase key hash", func(b *Bundle) { b.Consumers[0].KeyHashes = []string{strings.Repeat("A", 64)} }, "64 lowercase hex"},
 		{"consumer suspension without id", func(b *Bundle) { b.Suspensions = []Suspension{{Kind: KindConsumer}} }, "asset_id is required"},
+		{"spend day missing", func(b *Bundle) { b.Spend.Day = "" }, "spend.day"},
+		{"spend day malformed", func(b *Bundle) { b.Spend.Day = "11/12/2026" }, "spend.day"},
+		{"negative cap", func(b *Bundle) { b.Spend.Providers = map[string]ProviderSpend{"mock": {CapNano: -1}} }, "cap and spent"},
+		{"negative price", func(b *Bundle) { b.Routes[0].Targets[0].PriceOutNano = -5 }, "prices must be >= 0"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -54,7 +58,7 @@ func TestValidateReportsEveryProblemAtOnce(t *testing.T) {
 }
 
 func TestEmptyCatalogIsValid(t *testing.T) {
-	b := &Bundle{Kind: "bundle", SchemaVersion: 1, Version: "1", IssuedAt: t0, Profile: "demo"}
+	b := &Bundle{Kind: "bundle", SchemaVersion: 1, Version: "1", IssuedAt: t0, Profile: "demo", Spend: Spend{Day: "2026-12-11"}}
 	if err := b.Validate(); err != nil {
 		t.Fatalf("an empty but well-formed bundle must be installable (everything is refused): %v", err)
 	}

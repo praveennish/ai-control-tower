@@ -101,6 +101,7 @@ def test_approval_order_is_enforced(api: Api) -> None:
             "secret_ref": "ANTHROPIC_KEY",
             "region": "us",
             "resident": False,
+            "daily_cap_usd": 5,
         }
         | OWNED,
     )

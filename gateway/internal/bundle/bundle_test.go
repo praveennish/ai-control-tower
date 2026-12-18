@@ -30,6 +30,7 @@ func validBundle() *Bundle {
 			ID: "app-1", KeyHashes: []string{strings.Repeat("a", 64)}, EntitledAliases: []string{"bank-chat-standard"},
 		}},
 		Suspensions: []Suspension{{Kind: KindAlias, ID: "bank-chat-standard"}},
+		Spend:       Spend{Day: "2026-12-11", Providers: map[string]ProviderSpend{}},
 	}
 }
 

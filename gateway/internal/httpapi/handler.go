@@ -2,7 +2,7 @@
 //
 // Every request is governed in memory from the current policy bundle, in the contract's check order:
 // bundle fresh (503) → API key (401) → suspensions (403) → body valid (400) → alias entitled (404)
-// → route limits (400) → [spend reservation (429), step 5] → provider call (502/504) → 200.
+// → route limits (400) → spend reservation (429) → provider call (502/504) → settle cost → 200.
 // No call is made to the Control Tower on this path (D-001).
 package httpapi
 
@@ -22,7 +22,12 @@ import (
 	"github.com/praveennish/ai-control-tower/gateway/internal/openai"
 	"github.com/praveennish/ai-control-tower/gateway/internal/provider"
 	"github.com/praveennish/ai-control-tower/gateway/internal/router"
+	"github.com/praveennish/ai-control-tower/gateway/internal/spend"
 )
+
+// estimateInputTokens overestimates a request's input tokens from its size in bytes: real
+// tokenizers average about 4 characters per token, and JSON punctuation adds bytes, not tokens.
+func estimateInputTokens(body []byte) int64 { return (int64(len(body))*2 + 6) / 7 }
 
 // ProviderFactory builds a client for a bundle provider. It resolves the provider's secret
 // reference, so the handler never sees where keys come from.
@@ -32,6 +37,7 @@ type ProviderFactory func(id string, p bundle.Provider) (provider.Client, error)
 type Handler struct {
 	Store           *bundle.Store
 	Providers       ProviderFactory
+	Spend           *spend.Ledger
 	Log             *slog.Logger
 	Now             func() time.Time
 	MaxBodyBytes    int64
@@ -62,6 +68,7 @@ type requestContext struct {
 	status   int
 	code     string
 	usage    *openai.Usage
+	costNano int64
 }
 
 func (h *Handler) healthz(w http.ResponseWriter, _ *http.Request) {
@@ -171,12 +178,23 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request, rc *re
 		return
 	}
 
-	// Step 5 adds the spend-cap reservation here (ADR-0018), before any paid call.
-
 	target := route.Targets[0] // Milestone 3 adds failover to the next target.
 	rc.model = target.Model
+
+	// Spend cap (ADR-0018, UC-4): reserve the worst case before any paid call. Input tokens are
+	// estimated from the request size (at least one token per 3.5 bytes, an overestimate).
+	worstCase := estimateInputTokens(body)*target.PriceInNano + int64(maxTokens)*target.PriceOutNano
+	reservation, err := h.Spend.Reserve(rc.snap.Bundle.Spend, target.Provider, worstCase)
+	if err != nil {
+		retry := int(math.Ceil(spend.UntilMidnight(h.Now()).Seconds()))
+		writeError(w, rc, errSpendCapExceeded,
+			"Daily spend cap reached for this provider. Retry after the reset at midnight Asia/Dubai.", "", retry)
+		return
+	}
+
 	client, err := h.Providers(target.Provider, rc.snap.Bundle.Providers[target.Provider])
 	if err != nil {
+		h.Spend.Release(reservation)
 		h.Log.Error("provider not usable", "event", "provider.unavailable", "request_id", rc.id,
 			"provider", target.Provider, "error", err)
 		writeError(w, rc, errUpstream, "The model provider returned an error.", "", 0)
@@ -185,11 +203,32 @@ func (h *Handler) chatCompletions(w http.ResponseWriter, r *http.Request, rc *re
 
 	ctx, cancel := context.WithTimeout(r.Context(), h.ProviderTimeout)
 	defer cancel()
+	started := h.Now()
 	res, err := client.Complete(ctx, &provider.Request{Chat: req, Model: target.Model, MaxTokens: maxTokens})
+	event := spend.Event{
+		RequestID: rc.id, ConsumerID: rc.consumer.ID, Alias: route.Alias, RouteVersion: route.Version,
+		Model: target.Model, LatencyMs: h.Now().Sub(started).Milliseconds(),
+	}
 	if err != nil {
+		var invalid *provider.InvalidRequestError
+		switch {
+		case errors.As(err, &invalid):
+			h.Spend.Release(reservation) // nothing was sent to the provider
+		case errors.Is(err, provider.ErrTimeout):
+			// The provider may have done (and billed) the work: charge the worst case (fail closed).
+			event.Status, event.CostNano = http.StatusGatewayTimeout, reservation.Amount
+			h.Spend.Settle(reservation, event)
+		default:
+			event.Status = http.StatusBadGateway // an error answer is not billed
+			h.Spend.Settle(reservation, event)
+		}
 		h.writeProviderError(w, rc, err)
 		return
 	}
+	event.Status, event.TokensIn, event.TokensOut = http.StatusOK, res.PromptTokens, res.CompletionTokens
+	event.CostNano = int64(res.PromptTokens)*target.PriceInNano + int64(res.CompletionTokens)*target.PriceOutNano
+	h.Spend.Settle(reservation, event)
+	rc.costNano = event.CostNano
 
 	usage := openai.Usage{
 		PromptTokens:     res.PromptTokens,
@@ -293,7 +332,8 @@ func (h *Handler) accessLog(r *http.Request, rc *requestContext) {
 		attrs = append(attrs, "route", rc.route.RouteLabel(), "model", rc.model)
 	}
 	if rc.usage != nil {
-		attrs = append(attrs, "prompt_tokens", rc.usage.PromptTokens, "completion_tokens", rc.usage.CompletionTokens)
+		attrs = append(attrs, "prompt_tokens", rc.usage.PromptTokens, "completion_tokens", rc.usage.CompletionTokens,
+			"cost_nano_usd", rc.costNano)
 	}
 	// Only well-formed header values are logged, so a caller cannot write arbitrary text into logs.
 	if v := r.Header.Get("X-Data-Classification"); slices.Contains(dataClasses, v) {
