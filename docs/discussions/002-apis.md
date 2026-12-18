@@ -93,7 +93,7 @@ Anthropic-specific features (prompt caching hints, extended thinking) through tr
 | Resource | Key fields |
 |---|---|
 | `teams` | name, cost centre |
-| `providers` | type (`mock`/`anthropic`), **region**, **resident (bool)**, base URL, secret reference (SSM path, never the secret) |
+| `providers` | type (`mock`/`anthropic`), **region**, **resident (bool)**, base URL, secret reference (SSM path, never the secret), **`daily_cap_usd`** (required before a priced model is approved; changed with `PUT /api/v1/providers/{id}/cap`; CN-005) |
 | `models` | provider, provider model id, **max data classification**, price per million tokens in/out, lifecycle state |
 | `routes` | **alias** → ordered targets, **version**, state (versioned so we can roll back). Each target carries capability flags `supports_sampling` and `supports_forced_tool_choice` (CN-002, ADR-0027). |
 | `consumers` | app name, owning team, risk tier, entitled aliases, quotas, lifecycle state |
@@ -136,8 +136,11 @@ timestamps.
 
 ## 7. Usage events API
 
-- `POST /api/v1/gateway/usage-events` with a batch of `{request_id, consumer, alias, model, provider,
-  tokens_in, tokens_out, cost_usd, status, latency_ms, trace_id, ts}`.
+- `POST /api/v1/gateway/usage-events` with `{gateway_instance, events: [{seq, request_id, consumer_id, alias,
+  route_version, provider_id, model, tokens_in, tokens_out, cost_nano_usd, status, latency_ms, day, at,
+  trace_id}]}` (CN-005). Money is an integer in nano-USD; `day` is the Asia/Dubai business day; the
+  Control Tower ignores an event it already has (same `gateway_instance` and `seq`), so resending is safe.
+- `GET /api/v1/spend?day=` shows spend per provider against its cap, and per consumer (CN-005).
 - **When:** the gateway flushes every few seconds and on shutdown.
 - **Why:** the **daily spend cap (L4) must be global** across gateway instances. The Control Tower
   aggregates spend and returns the cap state in the next bundle. Each gateway also keeps a local
@@ -197,5 +200,6 @@ fake inside the gateway?
 | Q6 | UI access | API only | **Agreed** |
 | Q7 | Contract style | Contract-first public, code-first internal | **Agreed** |
 | CN-001 | Kill switch: `403 asset_suspended` + Suspension API, delivered through the bundle | As tabled in 005 | **Agreed** (2026-12-11) |
+| CN-005 | Spend cap details: provider `daily_cap_usd`, cap and spend endpoints, exact usage-event fields, bundle spend section with acks | As tabled in [010](010-spend-cap.md) §4 | **Agreed** (2026-12-18) |
 | CN-003 | `X-ACT-Route` is `alias@vN`; the physical model is not exposed to callers | As tabled in [008](008-gateway-core.md) Q1 | **Agreed** (2026-12-11) |
 | CN-002 | Parameters the route's model can't honour (`temperature`, `top_p`, forced `tool_choice`) → `400 invalid_request`; route capability flags in the catalog and bundle | As tabled in [007](007-mock-provider.md), ADR-0027 | **Agreed** (2026-12-11) |

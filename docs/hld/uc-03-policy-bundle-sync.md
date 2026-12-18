@@ -19,7 +19,7 @@ is not. **Actors:** Gateway, Control Tower (system to system), Bank app.
 | Header | `kind` (`bundle`), `version`, `issued_at`, `profile`, `schema_version`. No `expires_at`: the gateway measures age from its own receipt time (CN-004, see key design points). |
 | Catalog | approved providers (region, resident flag), models (price, max data class), routes (alias → targets, version) |
 | Identity | consumer key hashes → consumer, team, entitled aliases, quotas |
-| Spend | per paid provider: `spent_today`, `cap`, `day` (Asia/Dubai) |
+| Spend | `spend.day` (Asia/Dubai); per capped provider `cap_nano_usd`, `spent_nano_usd`; `acks`: the last usage event counted per gateway instance (CN-005, [010](../discussions/010-spend-cap.md)) |
 | Suspensions | active kill-switch entries `{asset_kind, asset_id, since}` (A5, CN-001, [UC-6](uc-06-kill-switch.md)) |
 | Signature | Ed25519 over the canonical JSON of everything above |
 

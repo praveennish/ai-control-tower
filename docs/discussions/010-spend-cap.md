@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Done** 2026-12-18 (owner: "Go ahead with step 5"); CN-005 proposed (section 4) |
+| Status | **Done** 2026-12-18 (owner: "Go ahead with step 5"); CN-005 **agreed** 2026-12-18 |
 | Output | `gateway/internal/spend` (ledger, usage flusher); Control Tower usage ingestion, caps, spend view; migration 0003 |
 | Requirements | L4, N17, H1 (foundation), H2 (foundation); UC-4; ADR-0018 |
 
@@ -73,9 +73,10 @@ per million tokens) with a USD 0.05 cap, so the cap can be demonstrated at zero 
 **Across several gateways** (not in the demo), overshoot is bounded by one bundle interval, as UC-4 says.
 Each gateway's own share is exact.
 
-## 4. Change note CN-005 (proposed, needs your approval)
+## 4. Change note CN-005 (**Agreed** 2026-12-18, owner: "Approve and start step 6")
 
-The frozen API description (002) needs updating to match what was built:
+Applied to 002 §4 and §7 and to the UC-3 bundle-contents table. `trace_id` was added to usage events
+in step 6. The frozen API description (002) was updated to match what was built:
 
 | Where | Frozen text | Built | Why |
 |---|---|---|---|
