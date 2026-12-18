@@ -47,6 +47,9 @@ uv run uvicorn act_control_tower.app:create_app --factory --port 8000
 | `CT_ADMIN_TOKEN` | Service token for the UI and admin scripts |
 | `CT_GATEWAY_TOKEN` | Service token gateways use to fetch bundles (it can do nothing else) |
 | `ACT_PROFILE` | `dev`, `test` or `demo` (L1) |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | Where traces go (the OTel Collector); optional |
+| `CT_TRACE_SAMPLE_RATIO` | Share of new traces kept, 0 to 1 (default 1) |
+| `ACT_LOG_JSON` | JSON logs on stdout with trace IDs (default on; ADR-0020) |
 
 All are required, and the service refuses to start without them. In the cloud they come from SSM
 (ADR-0022, step 7).

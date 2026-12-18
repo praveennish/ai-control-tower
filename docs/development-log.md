@@ -60,6 +60,7 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | Step | What happened | Why it matters | Read |
 |---|---|---|---|
 | **Phase 5, step 5: spend cap** | The gateway reserves the worst-case cost before a paid call, refuses with `429 spend_cap_exceeded` at the cap (`Retry-After` to Dubai midnight), settles the actual cost, and meters every call. The Control Tower ingests usage idempotently, holds per-provider caps, signs today's spend into the bundle, and shows spend per provider and consumer. Money is exact (integer nano-USD). On the real stack, a USD 0.002 cap allowed 4 requests, then 429; USD 0.001528 counted. 200 concurrent reservations never exceeded the cap. | A hard cost control a bank can trust, demonstrated at zero cost | [010](discussions/010-spend-cap.md) |
+| **CN-005; Phase 5, step 6: telemetry** | Spend-cap API details recorded in 002 and UC-3. Then traces (OpenTelemetry, GenAI semantic conventions, continuing the caller's trace), metrics (Prometheus, with exemplars and bounded labels), JSON logs with trace IDs, `Server-Timing` for overhead, and the Grafana stack with three dashboards generated as code. On the real stack, a request's trace was in Tempo after 3 s and its log in Loki after 2 s. Tests caught two start-up bugs before they shipped. **Found while checking Milestone 1 scope:** the UI shell (M1), CI image scanning and SBOM (I3), and the k6 performance suite are not in the build plan; steps 6b–6d are proposed. | Any request can be followed from the client to the provider, in one place | [011](discussions/011-telemetry.md), [ADR-0029](adr/0029-telemetry-libraries-and-collection.md) |
 
 ---
 
@@ -72,7 +73,10 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | 3 | Gateway core: auth, routing, Anthropic adapter, error mapping | **Done** (2026-12-11) |
 | 4 | Control Tower: catalog, consumer keys, signed bundle, suspensions | **Done** (2026-12-11) |
 | 5 | Spend cap (reservation and settlement) | **Done** (2026-12-18) |
-| 6 | Telemetry: OTel traces, metrics, logs, Grafana dashboards | Next |
+| 6 | Telemetry: OTel traces, metrics, logs, Grafana dashboards | **Done** (2026-12-18) |
+| 6b | *Proposed:* Control Tower UI shell, overview and catalog pages (requirement M1) | Proposed |
+| 6c | *Proposed:* CI image scan and SBOM (requirement I3) | Proposed |
+| 6d | *Proposed:* k6 performance suite: N1 and N3 gates (definition of done, ADR-0028) | Proposed |
 | 7 | Terraform and the first cloud run (only after cost approval) | Planned |
 
 When Milestone 1 is complete, a beginner-friendly guide goes into `docs/milestone1/` (see the working agreement).

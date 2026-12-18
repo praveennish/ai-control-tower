@@ -14,12 +14,13 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | 3 | [Requirements v1.1](requirements/requirements.md) | What the product must do (FR) and how well (NFR), milestone by milestone |
 | 4 | [API discussion v1.1](discussions/002-apis.md) | Every API: when, why, who calls it, who maintains it |
 | 5 | [HLD overview](hld/README.md), then UC-0 to UC-6 | Components and arrows: how a request flows end to end |
-| 6 | [ADRs](adr/README.md) | 27 decisions, each with context, consequences and alternatives |
+| 6 | [ADRs](adr/README.md) | 29 decisions, each with context, consequences and alternatives |
 | 7 | [Consumer API contract](../api/openapi/consumer-v1.yaml) and [notes](discussions/006-consumer-contract.md) | The first Milestone 1 build step |
 | 7b | [Mock provider](discussions/007-mock-provider.md) and [service README](../services/mock-provider/README.md) | The second build step: a free, fault-injecting stand-in for the LLM API |
 | 7c | [Gateway core](discussions/008-gateway-core.md) and [gateway README](../gateway/README.md) | The third build step: the AI Gateway governing real requests end to end |
 | 7d | [Control Tower service](discussions/009-control-tower-service.md) and [service README](../services/control-tower/README.md) | The fourth build step: catalog, keys, kill switch, audit, and signed policy bundles |
 | 7e | [Spend cap](discussions/010-spend-cap.md) | The fifth build step: a hard daily cost cap with exact accounting |
+| 7f | [Telemetry](discussions/011-telemetry.md) | The sixth build step: traces, metrics, logs and Grafana dashboards |
 | 8 | [IBM four-layer alignment](discussions/005-ibm-control-tower-alignment.md) | How the design maps onto the industry reference model |
 | 9 | [Learning path and reading list](learning/reading-list.md) | What to read to build and explain this |
 
@@ -44,5 +45,5 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | 1. Requirements | Frozen v1.1 |
 | 2. APIs | Frozen v1.1 |
 | 3. HLD (UC-0 to UC-6) | Frozen |
-| 4. Scaffold and ADRs | Done (27 ADRs) |
-| 5. Build Milestone 1 | **In progress**: steps 1–5 of 7 done (consumer API contract, mock provider, gateway core, Control Tower, spend cap) |
+| 4. Scaffold and ADRs | Done (29 ADRs) |
+| 5. Build Milestone 1 | **In progress**: steps 1–6 done (consumer API contract, mock provider, gateway core, Control Tower, spend cap, telemetry); UI shell, CI image scan, performance suite and Terraform remain |

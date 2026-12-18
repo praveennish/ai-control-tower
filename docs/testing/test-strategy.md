@@ -109,6 +109,22 @@ Every component is tested for:
 | Bundle spend section: caps, today only, acks; uncapped providers absent | contract | ✅ `test_bundle_carries_caps_today_spend_and_acks`, contract fixture |
 | Real stack: cap reached → 429; counted ≤ cap; free aliases unaffected; raising the cap takes effect; every call metered | integration | ✅ `it/test_2_spend.py` |
 
+### UC-5 Telemetry
+
+| Scenario | Kind | Test |
+|---|---|---|
+| Span tree server → chat → provider call with GenAI attributes, tokens and cost | positive | ✅ `TestSpanTreeFollowsGenAIConventions` |
+| Caller's `traceparent` continued; same trace ID in usage event and access log | correlation | ✅ `TestCallersTraceIsContinued`, Control Tower `test_api_calls_are_traced…` |
+| No prompt or reply text on spans; SQL spans carry no values | privacy (C7) | ✅ `TestNoPromptOrReplyTextOnSpans`, `test_api_calls_are_traced…` |
+| Refusals tagged, provider and server failures marked as errors | negative | ✅ `TestRefusalsAndFailuresAreVisibleOnSpans` |
+| `Server-Timing` on success and on refusals | positive | ✅ `TestServerTimingHeader`, `it/test_server_timing…` |
+| Metric labels bounded (a made-up alias never becomes a label; route templates, not paths) | security | ✅ `TestMetricsAreRecordedWithBoundedLabels`, `test_metrics_use_route_templates_not_raw_paths` |
+| Exemplars only for sampled traces; sampling ratio 0 still gives trace IDs | edge | ✅ `TestExemplarsLinkToSampledTraces`, `TestSampleRatioZeroStillGivesTraceIDs` |
+| Tracing setup works with and without an exporter (start-up) | regression | ✅ `TestSetupTracingWithAndWithoutAnExporter` (found a schema-version clash that stopped start-up) |
+| Spend metrics survive a database outage | resilience | ✅ `test_spend_metrics_survive_a_database_outage` |
+| Dashboards match their generator; every panel queries a real metric | consistency | ✅ `test_dashboards.py` |
+| Real stack: trace in Tempo, metrics in Prometheus (all targets up), log line in Loki by trace ID, dashboards and linked data sources in Grafana | integration | ✅ `it/test_2_telemetry.py` (CI) |
+
 ### UC-6 Kill switch
 
 | Scenario | Kind | Test |

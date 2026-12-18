@@ -12,8 +12,8 @@ regulated UAE bank. This is a working interview demo.
 | 1 | Requirements (FR/NFR) | **Frozen v1.1** (Milestone 1, CN-001 applied) |
 | 2 | APIs | **Frozen v1.1** (Milestone 1, kill switch added) |
 | 3 | HLD per use case | **Frozen v1.0** (Milestone 1, UC-0 to UC-6) |
-| 4 | Scaffold + ADRs | **Done** (27 ADRs accepted) |
-| 5 | Build, milestone by milestone | **In progress**: Milestone 1 steps 1–5 done (consumer API contract, mock provider, gateway core, Control Tower with signed bundles, spend cap) |
+| 4 | Scaffold + ADRs | **Done** (29 ADRs accepted) |
+| 5 | Build, milestone by milestone | **In progress**: Milestone 1 steps 1–6 done (consumer API contract, mock provider, gateway core, Control Tower with signed bundles, spend cap, telemetry) |
 
 ## Repository layout
 

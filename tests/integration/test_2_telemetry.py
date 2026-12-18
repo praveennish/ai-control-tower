@@ -128,6 +128,9 @@ def test_grafana_has_the_dashboards_and_linked_data_sources(world: World) -> Non
     assert {d["uid"] for d in found} == {"act-gateway", "act-consumers", "act-providers"}
     sources = {d["uid"]: d for d in http("GET", f"{GRAFANA}/api/datasources", headers=auth).body}
     assert {"prometheus", "tempo", "loki"} <= set(sources)
-    for uid in ("prometheus", "tempo", "loki"):
+    for uid in ("prometheus", "loki"):
         health = http("GET", f"{GRAFANA}/api/datasources/uid/{uid}/health", headers=auth)
         assert health.status == 200, (uid, health.body)
+    # Grafana's Tempo plugin has no health API, so prove Grafana can reach Tempo through its proxy.
+    echo = http("GET", f"{GRAFANA}/api/datasources/proxy/uid/tempo/api/echo", headers=auth)
+    assert echo.status == 200 and "echo" in str(echo.body), echo.body

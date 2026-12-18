@@ -25,7 +25,7 @@ branch: claude/tender-turing-1amkjh
 | Category | Enterprise AI platform governance: AI gateway + AI control tower |
 | Reference context | A UAE bank (CBUAE-regulated): data residency, sensitive-data handling, three lines of defence |
 | What it is today | A **reference implementation and working demo**, built in public, milestone by milestone. Not a commercial product. |
-| Current phase | Design complete (requirements, APIs, HLDs and 27 ADRs frozen or accepted); **Milestone 1 build in progress** (steps 1–5 of 7 done: the consumer API contract, the mock provider, the gateway core, the Control Tower with signed policy bundles, and the hard spend cap) |
+| Current phase | Design complete (requirements, APIs, HLDs and 29 ADRs frozen or accepted); **Milestone 1 build in progress** (steps 1–6 done: the consumer API contract, the mock provider, the gateway core, the Control Tower with signed policy bundles, the hard spend cap, and end-to-end telemetry) |
 | Hosting | AWS **me-central-1 (UAE)**, created on demand with Terraform and destroyed after each demo |
 | Licence / source | Public GitHub repository |
 | Data | **Synthetic data only.** No real customer data, ever. |
@@ -333,7 +333,7 @@ OWASP ASVS L2 target for APIs.
 - **Cost as a control.** Hard caps by reservation, and the metric that matters: cost per successful task.
 - **Evidence by default.** Controls produce their own evidence, and the audit trail can be verified.
 - **Provider-neutral.** Apps use one OpenAI-compatible API and logical model names; routes can change underneath.
-- **Engineered in the open.** Frozen requirements, use-case HLDs, 27 ADRs and CI from day one.
+- **Engineered in the open.** Frozen requirements, use-case HLDs, 29 ADRs and CI from day one.
 
 ## 13. Visual assets (repository paths)
 

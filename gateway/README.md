@@ -53,6 +53,10 @@ Try `[mock:status=529]` or `[mock:latency=70000]` in a message to see `502` and 
 Suspend an alias through the Control Tower API (`POST /api/v1/suspensions`) to see the kill switch
 take effect within 15 s.
 
+Every response carries `X-Request-Id` and `Server-Timing: gw;dur=…, provider;dur=…` (milliseconds), so
+the gateway's own overhead is visible from outside (N1). Send a W3C `traceparent` and the gateway joins
+your trace; open it in Grafana (Explore → Tempo) with its trace ID.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -67,6 +71,9 @@ take effect within 15 s.
 | `GATEWAY_PROVIDER_TIMEOUT` | `60s` | Then `504 upstream_timeout` |
 | `GATEWAY_MAX_BODY_BYTES` | `1048576` | Larger bodies → 400 |
 | `GATEWAY_USAGE_FLUSH` | `5s` | How often usage events (cost, tokens; no prompt text) go to the Control Tower |
+| `GATEWAY_METRICS_PORT` | `9464` | Prometheus `/metrics` (OpenMetrics with trace exemplars); internal only, never published |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | none | Where traces go (the OTel Collector). Without it, trace IDs still appear in logs and usage events. |
+| `GATEWAY_TRACE_SAMPLE_RATIO` | `1` | Share of new traces kept (N12: 100% in the demo); a caller's sampling decision is respected |
 | *provider `secret_ref`* | — | The bundle names an environment variable holding each provider's key |
 
 ## Packages
@@ -81,4 +88,4 @@ take effect within 15 s.
 | `internal/httpapi` | Handlers in the contract's check order, error envelope, request IDs, access log |
 | `internal/config` | Environment settings, fail fast |
 | `internal/spend` | Spend cap: reservation, settlement, usage events and their delivery (UC-4) |
-| `internal/telemetry` | Step 6 |
+| `internal/telemetry` | Tracing setup (GenAI semantic conventions) and Prometheus metrics with exemplars (UC-5) |
