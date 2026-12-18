@@ -282,7 +282,7 @@ Counts: 55 Must requirements across the 5 milestones (18 / 12 / 8 / 10 / 7), plu
 
 | Component | Technology | Role |
 |---|---|---|
-| AI Gateway | **Go** 1.24 (standard library first, `slog`) | Runtime control plane: authentication, routing, policy, spend reservation, telemetry. Target overhead p95 < 10 ms. |
+| AI Gateway | **Go** 1.27 (standard library first, `slog`) | Runtime control plane: authentication, routing, policy, spend reservation, telemetry. Target overhead p95 < 10 ms. |
 | MCP Gateway (M2) | Go | Runtime control for agent tool calls |
 | Control Tower service | **Python** 3.12, FastAPI | Catalog, consumer keys, signed policy bundle, suspensions, usage and spend aggregation |
 | Control Tower UI | FastAPI + Jinja2 + HTMX | Server-rendered admin UI that uses the Control Tower API only |

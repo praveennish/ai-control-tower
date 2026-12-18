@@ -77,6 +77,24 @@ func DecodeChatRequest(body []byte) (*ChatRequest, *RequestError) {
 	return &req, nil
 }
 
+// contractPath writes a decoder field path in the contract's style. Since Go 1.25 encoding/json
+// reports array positions as path segments ("messages.0.tool_calls.1"); the contract, like the rest of
+// this validator, writes them as indexes ("messages[0].tool_calls[1]").
+func contractPath(field string) string {
+	var b strings.Builder
+	for i, part := range strings.Split(field, ".") {
+		switch {
+		case part != "" && strings.Trim(part, "0123456789") == "":
+			b.WriteString("[" + part + "]")
+		case i > 0:
+			b.WriteString("." + part)
+		default:
+			b.WriteString(part)
+		}
+	}
+	return b.String()
+}
+
 func decodeError(err error) *RequestError {
 	var syntaxErr *json.SyntaxError
 	var typeErr *json.UnmarshalTypeError
@@ -87,7 +105,8 @@ func decodeError(err error) *RequestError {
 		if typeErr.Field == "" {
 			return invalid("", "The request body must be a JSON object.")
 		}
-		return invalid(typeErr.Field, "Field '%s' must be of type %s.", typeErr.Field, jsonType(typeErr.Type.Kind().String()))
+		field := contractPath(typeErr.Field)
+		return invalid(field, "Field '%s' must be of type %s.", field, jsonType(typeErr.Type.Kind().String()))
 	}
 	// GO: encoding/json reports unknown fields only as text: `json: unknown field "logprobs"`.
 	if name, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {

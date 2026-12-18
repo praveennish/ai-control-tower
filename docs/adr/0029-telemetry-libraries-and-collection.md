@@ -16,7 +16,8 @@ OTLP exporter or Prometheus exposition.
 1. **Gateway:** the official OpenTelemetry Go SDK (OTLP over HTTP) and `prometheus/client_golang`.
    This is the first deliberate exception to "standard library first". The versions are the newest
    that support Go 1.24: OpenTelemetry **v1.41.0**, client_golang **v1.23.2**. Newer releases need
-   Go 1.25 or later.
+   Go 1.25 or later. *(Updated 2026-12-18: with the move to Go 1.27, OpenTelemetry v1.48.0 and
+   client_golang v1.25.0; see the ADR-0024 amendment.)*
 2. **Control Tower:** the OpenTelemetry Python SDK with the FastAPI and SQLAlchemy instrumentations,
    and `prometheus-client`. JSON logs come from the standard `logging` module with a small formatter.
 3. **Gateway metrics on a separate, unpublished port** (9464), so `/metrics` is never reachable by
@@ -34,7 +35,8 @@ OTLP exporter or Prometheus exposition.
 - The gateway gains about 30 module dependencies (transitively). They are pinned in `go.sum` and
   built by CI.
 - **Go 1.24 is out of upstream security support.** Moving to a supported Go release (and newer
-  OpenTelemetry) is a separate decision for the owner (raised in 011).
+  OpenTelemetry) is a separate decision for the owner (raised in 011). *Decided: Go 1.27, step 6a
+  (ADR-0024 amendment).*
 
 ## Alternatives considered
 

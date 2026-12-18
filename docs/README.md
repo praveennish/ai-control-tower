@@ -22,6 +22,7 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | 7d | [Control Tower service](discussions/009-control-tower-service.md) and [service README](../services/control-tower/README.md) | The fourth build step: catalog, keys, kill switch, audit, and signed policy bundles |
 | 7e | [Spend cap](discussions/010-spend-cap.md) | The fifth build step: a hard daily cost cap with exact accounting |
 | 7f | [Telemetry](discussions/011-telemetry.md) | The sixth build step: traces, metrics, logs and Grafana dashboards |
+| 7g | [The rest of Milestone 1](discussions/012-m1-remaining-scope.md) | Scope for the UI shell, image scanning and SBOM, the Go upgrade and the k6 performance suite |
 | 8 | [IBM four-layer alignment](discussions/005-ibm-control-tower-alignment.md) | How the design maps onto the industry reference model |
 | 9 | [Learning path and reading list](learning/reading-list.md) | What to read to build and explain this |
 

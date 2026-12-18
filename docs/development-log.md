@@ -63,6 +63,7 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | **CN-005; Phase 5, step 6: telemetry** | Spend-cap API details recorded in 002 and UC-3. Then traces (OpenTelemetry, GenAI semantic conventions, continuing the caller's trace), metrics (Prometheus, with exemplars and bounded labels), JSON logs with trace IDs, `Server-Timing` for overhead, and the Grafana stack with three dashboards generated as code. On the real stack, a request's trace was in Tempo after 3 s and its log in Loki after 2 s. Tests caught two start-up bugs before they shipped. **Found while checking Milestone 1 scope:** the UI shell (M1), CI image scanning and SBOM (I3), and the k6 performance suite are not in the build plan; steps 6b–6d are proposed. | Any request can be followed from the client to the provider, in one place | [011](discussions/011-telemetry.md), [ADR-0029](adr/0029-telemetry-libraries-and-collection.md) |
 | **Documentation standard; the explained guide** (owner feedback) | The docs recorded decisions but didn't explain the system. A new guide (`docs/guide/`) explains each flow in prose, walking through its diagram before pointing to code. Chapters 1 (big picture, with a new "two paths" diagram) and 2 (the journey of one request) are written; 3–8 follow. The UC-1 sequence diagram was out of date (it missed the kill switch and the 400 checks) and was corrected. Working agreement item 11 makes this the standard. | Readers understand the full picture before reading code | [guide](guide/README.md) |
 | **Explained guide completed** (style approved by the owner) | Chapters 3–8 written in the approved style: signed policy and failing closed, onboarding and the catalog, the kill switch, the spend cap (with a worked example from the real-stack test), telemetry, and testing. Two new diagrams (the catalog approval chain and the test levels); the UC-3 sequence now shows recovery through a signed heartbeat, and the UC-5 diagram shows how container logs reach the collector. Every chapter was checked against the code before commit. | The whole Milestone 1 system can be understood from the guide before reading code | [guide](guide/README.md) |
+| **Scope for the rest of Milestone 1; step 6a: Go 1.27** | Owner accepted discussion 012: UI shell with login, overview, catalog, onboarding and kill switch; three demo roles; Trivy scan, SBOM and config checks; k6 as a gated workflow; order 6a → 6c → 6b → 6d → 7. Then the gateway moved from Go 1.24 (out of security support) to Go 1.27 with current OpenTelemetry and Prometheus libraries. A test caught a JSON error-path change in the new Go, now mapped to the contract's `messages[0]` style. | No unsupported toolchain in the supply chain before the image scan arrives | [012](discussions/012-m1-remaining-scope.md), [ADR-0024](adr/0024-go-tooling-standard-library-first-slog-go-vet-and-race-tests.md) |
 
 ---
 
@@ -76,9 +77,10 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | 4 | Control Tower: catalog, consumer keys, signed bundle, suspensions | **Done** (2026-12-11) |
 | 5 | Spend cap (reservation and settlement) | **Done** (2026-12-18) |
 | 6 | Telemetry: OTel traces, metrics, logs, Grafana dashboards | **Done** (2026-12-18) |
-| 6b | *Proposed:* Control Tower UI shell, overview and catalog pages (requirement M1) | Proposed |
-| 6c | *Proposed:* CI image scan and SBOM (requirement I3) | Proposed |
-| 6d | *Proposed:* k6 performance suite: N1 and N3 gates (definition of done, ADR-0028) | Proposed |
+| 6a | Go upgrade to the current release, with newer OTel and Prometheus libraries (012 S4) | **Done** (2026-12-18) |
+| 6c | CI image scan, SBOM and configuration checks with Trivy (requirement I3, 012 S3) | Planned |
+| 6b | Control Tower UI shell: login, overview, catalog, onboarding, kill switch (requirement M1, 012 S1–S2) | Planned |
+| 6d | k6 performance suite: N1 and N3 gates, separate workflow (012 S5) | Planned |
 | 7 | Terraform and the first cloud run (only after cost approval) | Planned |
 
 When Milestone 1 is complete, a beginner-friendly guide goes into `docs/milestone1/` (see the working agreement).

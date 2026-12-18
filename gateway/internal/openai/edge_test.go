@@ -66,7 +66,9 @@ func TestMoreInvalidRequests(t *testing.T) {
 		{"1025-char tool description", `{"model":"m",` + user + `,"tools":[{"type":"function","function":{"name":"f","description":"` + strings.Repeat("d", 1025) + `"}}]}`, "tools[0].function.description"},
 		{"65-char tool name", `{"model":"m",` + user + `,"tools":[{"type":"function","function":{"name":"` + strings.Repeat("n", 65) + `"}}]}`, "tools[0].function.name"},
 		{"messages not an array", `{"model":"m","messages":"hello"}`, "messages"},
-		{"message not an object", `{"model":"m","messages":["hello"]}`, "messages"},
+		{"message not an object", `{"model":"m","messages":["hello"]}`, "messages[0]"},
+		{"later message not an object", `{"model":"m","messages":[{"role":"user","content":"a"},7]}`, "messages[1]"},
+		{"tool call not an object", `{"model":"m","messages":[{"role":"assistant","tool_calls":["x"]}]}`, "messages[0].tool_calls[0]"},
 		{"model is a number", `{"model":7,` + user + `}`, "model"},
 		{"null model", `{"model":null,` + user + `}`, "model"},
 		{"stop is a number", `{"model":"m",` + user + `,"stop":5}`, "stop"},
@@ -135,4 +137,18 @@ func FuzzDecodeChatRequest(f *testing.F) {
 		}
 		_ = PeekModel(body)
 	})
+}
+
+func TestContractPath(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                                      "",
+		"model":                                 "model",
+		"messages.0":                            "messages[0]",
+		"messages.12.tool_calls":                "messages[12].tool_calls",
+		"messages.0.tool_calls.3.function.name": "messages[0].tool_calls[3].function.name",
+	} {
+		if got := contractPath(in); got != want {
+			t.Errorf("contractPath(%q) = %q, want %q", in, got, want)
+		}
+	}
 }

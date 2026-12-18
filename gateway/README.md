@@ -2,7 +2,7 @@
 
 The runtime control plane: every model call from a bank app or agent passes through here and is
 governed by the policy bundle, with no call to the Control Tower on the request path (D-001).
-Go 1.24, standard library only (ADR-0024). Design notes: [008](../docs/discussions/008-gateway-core.md).
+Go 1.27, standard library first (ADR-0024). Design notes: [008](../docs/discussions/008-gateway-core.md).
 
 ## Run it
 

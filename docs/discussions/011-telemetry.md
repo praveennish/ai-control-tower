@@ -107,7 +107,7 @@ gateway's own overhead from outside (N1).
 
 **Q1. Go version.** Go 1.24 no longer gets upstream security fixes. **Recommendation:** move the gateway
 to the current Go release in a small, separate step (amend ADR-0024), together with the newer
-OpenTelemetry and Prometheus libraries.
+OpenTelemetry and Prometheus libraries. **Decided:** owner accepted; [012](012-m1-remaining-scope.md) S4, step 6a.
 
 ## 5. Integration results (CI, real stack)
 
