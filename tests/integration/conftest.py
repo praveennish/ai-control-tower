@@ -140,6 +140,7 @@ def world(stack: Stack) -> Iterator[World]:
     # The new catalog reaches the gateway at its next poll.
     w.wait_status(200)
     yield w
+    w.close()
     # Leave no active suspension behind for later runs on the same stack.
     for suspension in w.ok("GET", "/suspensions"):
         if (

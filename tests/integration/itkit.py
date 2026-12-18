@@ -71,7 +71,8 @@ def http(
             raw = resp.read()
             status, hdrs = resp.status, dict(resp.headers)
     except urllib.error.HTTPError as err:
-        raw, status, hdrs = err.read(), err.code, dict(err.headers)
+        with err:  # an error response holds its connection open until closed
+            raw, status, hdrs = err.read(), err.code, dict(err.headers)
     except (urllib.error.URLError, ConnectionError, TimeoutError):
         return Response(0, {}, None)
     try:
@@ -103,6 +104,7 @@ class World:
     run: str
     keys: dict[str, str]
     key_ids: dict[str, str]
+    clients: list[OpenAI] = field(default_factory=list)
 
     def name(self, suffix: str) -> str:
         return f"it-{self.run}-{suffix}"
@@ -133,9 +135,17 @@ class World:
         return response.body
 
     def client(self, consumer: str = "disputes") -> OpenAI:
-        return OpenAI(
+        """An OpenAI SDK client for one consumer; closed when the test session ends."""
+        sdk = OpenAI(
             api_key=self.keys[consumer], base_url=f"{self.stack.gateway}/v1", max_retries=0
         )
+        self.clients.append(sdk)
+        return sdk
+
+    def close(self) -> None:
+        for sdk in self.clients:
+            sdk.close()
+        self.clients.clear()
 
     def chat(
         self, consumer: str = "disputes", model: str | None = None, content: str = "Hello"

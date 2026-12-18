@@ -114,6 +114,9 @@ The value of the levels shows in what each one found during Milestone 1:
   declared different schema versions — found by a test that runs the real tracing set-up.
 - **A Grafana health check that doesn't exist for Tempo** — found by the integration suite in CI;
   the test now checks Tempo through Grafana's data-source proxy.
+- **The integration suite itself leaked connections** — OpenAI SDK clients were never closed. Because
+  warnings are errors, one CI run failed *after* all 33 tests had passed, when Python found the open
+  socket. The suite now closes every client it creates.
 
 ## Running the tests
 
