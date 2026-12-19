@@ -26,10 +26,31 @@ SECRET_NAME = re.compile(r"PASSWORD|TOKEN|SECRET|SIGNING_KEY|API_KEY")
 GATEWAY_METRICS_PORT = "9464"
 
 
+class ComposeLoader(yaml.SafeLoader):
+    """Reads Compose's merge tags: `!reset` clears a value from the main file; `!override`
+    replaces it."""
+
+
+def _tagged(loader: yaml.SafeLoader, node: yaml.Node) -> Any:
+    if isinstance(node, yaml.SequenceNode):
+        return loader.construct_sequence(node)
+    if isinstance(node, yaml.MappingNode):
+        return loader.construct_mapping(node)
+    return loader.construct_scalar(node)  # type: ignore[arg-type]
+
+
+ComposeLoader.add_constructor("!reset", _tagged)
+ComposeLoader.add_constructor("!override", _tagged)
+
+
+def load(path: Path) -> dict[str, Any]:
+    return yaml.load(path.read_text(), Loader=ComposeLoader) or {}  # noqa: S506 - safe loader subclass
+
+
 def services() -> list[tuple[str, str, dict[str, Any]]]:
     found = []
     for path in COMPOSE_FILES:
-        doc = yaml.safe_load(path.read_text()) or {}
+        doc = load(path)
         for name, spec in (doc.get("services") or {}).items():
             found.append((path.name, name, spec or {}))
     return found
@@ -43,7 +64,7 @@ def environment(spec: dict[str, Any]) -> dict[str, str]:
 
 
 def test_the_files_under_policy_exist() -> None:
-    assert len(COMPOSE_FILES) >= 2, COMPOSE_FILES
+    assert len(COMPOSE_FILES) >= 3, COMPOSE_FILES
     assert len(DOCKERFILES) == 4, DOCKERFILES
     assert len(services()) >= 10
 
@@ -58,6 +79,11 @@ def test_every_image_names_an_explicit_version() -> None:
     assert images
     for where, image in images:
         if re.search(r"@sha256:[0-9a-f]{64}$", image):
+            continue
+        # Our own images in the cloud: the tag is the release's commit SHA, required at deploy time.
+        if re.fullmatch(
+            r"\$\{ACT_IMAGE_REGISTRY:\?[^}]+\}/act-[a-z-]+:\$\{ACT_IMAGE_TAG:\?[^}]+\}", image
+        ):
             continue
         tag = image.rsplit(":", 1)
         assert len(tag) == 2 and re.search(r"\d", tag[1]) and "latest" not in tag[1], (
@@ -99,3 +125,23 @@ def test_gateway_metrics_port_is_never_published() -> None:
             assert GATEWAY_METRICS_PORT not in published.split(":"), (
                 f"{file}: {name} publishes the metrics port"
             )
+
+
+def test_in_the_cloud_only_caddy_is_public() -> None:
+    """Caddy is the only public listener (ADR-0013); the Control Tower API stays internal
+    (ADR-0010)."""
+    main = load(COMPOSE_FILES[0].parent / "docker-compose.yml")["services"]
+    cloud = load(COMPOSE_FILES[0].parent / "docker-compose.cloud.yml")["services"]
+    published = {
+        name
+        for name, spec in main.items()
+        if (cloud.get(name, {}).get("ports", spec.get("ports")) or [])
+    } | {name for name, spec in cloud.items() if name not in main and spec.get("ports")}
+    assert published == {"caddy"}, published
+    assert sorted(cloud["caddy"]["ports"]) == ["443:443", "80:80"]
+
+
+def test_cloud_services_use_the_released_images() -> None:
+    cloud = load(COMPOSE_FILES[0].parent / "docker-compose.cloud.yml")["services"]
+    for name in ("gateway", "control-tower", "ui", "mock-provider"):
+        assert f"/act-{name}:${{ACT_IMAGE_TAG:?" in cloud[name]["image"], name

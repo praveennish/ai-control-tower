@@ -68,6 +68,24 @@ jobs:
       - name: configuration (Dockerfiles; Terraform from step 7)
         run: tools/ci/scan.sh config
 
+  terraform:
+    name: infrastructure (Terraform)
+    runs-on: ubuntu-latest
+    env:
+      CHECKPOINT_DISABLE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: install Terraform (pinned version and checksum)
+        run: tools/ci/install-terraform.sh "$HOME/.local/bin"
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff infra/terraform
+      - name: terraform validate (no backend, no AWS credentials)
+        run: |
+          for stack in infra/terraform/bootstrap infra/terraform/environment; do
+            terraform -chdir="$stack" init -backend=false -input=false
+            terraform -chdir="$stack" validate
+          done
+
   python:
     name: services (Python)
     runs-on: ubuntu-latest
@@ -146,6 +164,9 @@ jobs:
   images:
     name: container images (build, scan, SBOM)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # used only by the publish step, which is off unless PUBLISH_IMAGES is true
     needs: [gateway, python]
     strategy:
       fail-fast: false  # report every image's findings, not just the first failure
@@ -184,4 +205,16 @@ jobs:
           name: sbom-${{ matrix.name }}
           path: sbom-${{ matrix.name }}.cdx.json
           retention-days: 90
-      # Step 7 adds: push to GHCR on main (ADR-0015).
+      # Publish the image that was just scanned, tagged with the commit SHA (ADR-0015). Off until the
+      # owner sets the repository variable PUBLISH_IMAGES to true (discussion 013).
+      - name: publish to GHCR (only when PUBLISH_IMAGES is true)
+        if: github.event_name == 'push' && vars.PUBLISH_IMAGES == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          image="ghcr.io/$owner/act-${{ matrix.name }}:${{ github.sha }}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag act-${{ matrix.name }}:ci "$image"
+          docker push "$image"
+          echo "Published $image" >> "$GITHUB_STEP_SUMMARY"

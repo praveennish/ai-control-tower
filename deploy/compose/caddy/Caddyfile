@@ -1,0 +1,27 @@
+# The only public listener (ADR-0013). Caddy gets a Let's Encrypt certificate for
+# <public-ip>.sslip.io automatically and redirects HTTP to HTTPS.
+{
+	admin off
+}
+
+{$ACT_HOSTNAME} {
+	encode zstd gzip
+
+	# The consumer API (OpenAI-compatible) goes to the AI Gateway.
+	handle /v1/* {
+		reverse_proxy gateway:8080
+	}
+
+	# Dashboards; Grafana serves itself from this sub-path.
+	handle /grafana* {
+		reverse_proxy grafana:3000
+	}
+
+	# Everything else is the Control Tower UI. The Control Tower API is not public (ADR-0010).
+	handle {
+		reverse_proxy ui:8001
+	}
+
+	header Strict-Transport-Security "max-age=31536000"
+	log
+}

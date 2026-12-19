@@ -10,5 +10,20 @@
 #     statement: "Only affects the HTTP/3 client, which the gateway does not use."
 #     expired_at: 2027-03-01
 vulnerabilities: []
-misconfigurations: []
+misconfigurations:
+  - id: AWS-0104
+    paths: ["infra/terraform/environment/network.tf"]
+    statement: >-
+      Outbound HTTPS (port 443 only) to the internet is required: image pulls from GHCR, SSM,
+      Let's Encrypt and, in test and demo, the Anthropic API, none of which have fixed addresses.
+      The design has no NAT gateway, and SSM interface endpoints would cost about USD 7 a month
+      each. Inbound is limited to 80 and 443. Owner decision pending (discussion 013).
+    expired_at: 2027-03-19
+  - id: AWS-0132
+    paths: ["infra/terraform/bootstrap/main.tf"]
+    statement: >-
+      The state bucket uses SSE-KMS with the AWS-managed key, versioning, TLS-only access and no
+      public access. A customer-managed key adds about USD 1 a month and a key policy to manage, for
+      a single-owner bucket that holds no secrets (ADR-0022). Owner decision pending (discussion 013).
+    expired_at: 2027-03-19
 secrets: []

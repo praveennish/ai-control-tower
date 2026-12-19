@@ -1,0 +1,102 @@
+#!/bin/bash
+# First boot of the AI Control Tower instance (UC-0 steps 3 and 4). Rendered by Terraform:
+# values in dollar-brace form come from Terraform; shell variables use plain $NAME.
+set -euo pipefail
+exec > >(tee -a /var/log/act-boot.log) 2>&1
+echo "act: first boot of release ${release}"
+
+# --- Docker and the Compose plugin (pinned, checksum-verified) ---------------------------------
+dnf install -y docker git
+systemctl enable --now docker
+COMPOSE_VERSION=v5.8.1
+COMPOSE_SHA256=cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \
+  "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-x86_64"
+echo "$COMPOSE_SHA256  /usr/local/lib/docker/cli-plugins/docker-compose" | sha256sum -c -
+chmod 0755 /usr/local/lib/docker/cli-plugins/docker-compose
+
+# --- The compose files for this release (public repository, exact commit) ----------------------
+rm -rf /opt/act && git init -q /opt/act
+git -C /opt/act fetch -q --depth 1 "${repository_url}" "${release}"
+git -C /opt/act checkout -q FETCH_HEAD
+
+# --- Start script, run on every boot -----------------------------------------------------------
+cat > /usr/local/bin/act-start <<'SCRIPT'
+#!/bin/bash
+# Read the runtime secrets from SSM into memory (tmpfs), never onto the disk (ADR-0022), then start
+# the stack from the scanned images of this release.
+set -euo pipefail
+umask 077
+mkdir -p /run/act
+aws ssm get-parameters-by-path --region "$ACT_REGION" --path /act/runtime/ --with-decryption \
+  --query 'Parameters[].[Name,Value]' --output text \
+  | while IFS=$'\t' read -r name value; do printf '%s=%s\n' "$(basename "$name")" "$value"; done \
+  > /run/act/env
+{
+  echo "ACT_HOSTNAME=$ACT_HOSTNAME"
+  echo "ACT_PROFILE=$ACT_PROFILE"
+  echo "ACT_IMAGE_REGISTRY=$ACT_IMAGE_REGISTRY"
+  echo "ACT_IMAGE_TAG=$ACT_RELEASE"
+} >> /run/act/env
+cd /opt/act/deploy/compose
+compose="docker compose --env-file /run/act/env -f docker-compose.yml -f docker-compose.cloud.yml"
+$compose pull --quiet
+$compose up -d --no-build --remove-orphans
+SCRIPT
+chmod 0700 /usr/local/bin/act-start
+
+cat > /etc/act.conf <<CONF
+ACT_REGION=${region}
+ACT_RELEASE=${release}
+ACT_HOSTNAME=${hostname}
+ACT_PROFILE=${profile}
+ACT_IMAGE_REGISTRY=${image_registry}
+CONF
+
+cat > /etc/systemd/system/act.service <<'UNIT'
+[Unit]
+Description=AI Control Tower stack
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/act.conf
+ExecStart=/usr/local/bin/act-start
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+# --- Auto-stop (L6): a forgotten session stops costing compute ----------------------------------
+%{ if auto_stop_hours > 0 ~}
+cat > /etc/systemd/system/act-auto-stop.service <<'UNIT'
+[Unit]
+Description=Stop the instance a fixed time after boot (cost guardrail)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/shutdown -h now "act: auto-stop after ${auto_stop_hours} h"
+UNIT
+cat > /etc/systemd/system/act-auto-stop.timer <<'UNIT'
+[Unit]
+Description=Auto-stop ${auto_stop_hours} h after boot
+
+[Timer]
+OnBootSec=${auto_stop_hours}h
+
+[Install]
+WantedBy=timers.target
+UNIT
+%{ endif ~}
+
+systemctl daemon-reload
+%{ if auto_stop_hours > 0 ~}
+systemctl enable --now act-auto-stop.timer
+%{ endif ~}
+systemctl enable --now act.service
+echo "act: stack started; URL https://${hostname}"

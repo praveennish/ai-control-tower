@@ -1,0 +1,79 @@
+# Cloud overrides (step 7, UC-0). Used on the instance with the main file:
+#   docker compose --env-file /run/act/env -f docker-compose.yml -f docker-compose.cloud.yml up -d --no-build
+# - Our services run the images CI built and scanned for this release (ADR-0015), not local builds.
+# - Caddy is the only public listener (ADR-0013); every other published port is removed (!reset),
+#   on top of the security group that only admits 80 and 443.
+# - Secrets come from /run/act/env, filled from SSM at boot (ADR-0022).
+services:
+  gateway:
+    image: ${ACT_IMAGE_REGISTRY:?set by the instance}/act-gateway:${ACT_IMAGE_TAG:?set by the instance}
+    environment:
+      GATEWAY_ID: gateway-cloud-1
+      # Only needed in the test and demo profiles; empty in dev, where the mock is used.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: !reset []
+    restart: unless-stopped
+
+  control-tower:
+    image: ${ACT_IMAGE_REGISTRY:?set by the instance}/act-control-tower:${ACT_IMAGE_TAG:?set by the instance}
+    environment:
+      ACT_PROFILE: ${ACT_PROFILE:?set by the instance}
+    ports: !reset [] # internal only: the UI and the gateways reach it on the Compose network
+    restart: unless-stopped
+
+  ui:
+    image: ${ACT_IMAGE_REGISTRY:?set by the instance}/act-ui:${ACT_IMAGE_TAG:?set by the instance}
+    environment:
+      UI_SECURE_COOKIES: "1" # served over HTTPS by Caddy
+      UI_GRAFANA_URL: https://${ACT_HOSTNAME:?set by the instance}/grafana/
+    ports: !reset []
+    restart: unless-stopped
+
+  mock-provider:
+    image: ${ACT_IMAGE_REGISTRY:?set by the instance}/act-mock-provider:${ACT_IMAGE_TAG:?set by the instance}
+    ports: !reset []
+    restart: unless-stopped
+
+  db:
+    restart: unless-stopped
+
+  otel-collector:
+    restart: unless-stopped
+
+  tempo:
+    ports: !reset []
+    restart: unless-stopped
+
+  loki:
+    ports: !reset []
+    restart: unless-stopped
+
+  prometheus:
+    ports: !reset []
+    restart: unless-stopped
+
+  grafana:
+    environment:
+      GF_SERVER_ROOT_URL: https://${ACT_HOSTNAME:?set by the instance}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    ports: !reset []
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    environment:
+      ACT_HOSTNAME: ${ACT_HOSTNAME:?set by the instance}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - ui
+      - gateway
+      - grafana
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
