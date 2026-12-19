@@ -1,14 +1,14 @@
 flowchart TB
   subgraph every[" "]
     direction TB
-    t1["ON EVERY PUSH (CI, about 6 minutes)"]
-    unit["Unit and component<br/>Go 308 cases, Python 249<br/>boundaries, bad input, rollback"]
+    t1["ON EVERY PUSH (CI, about 7 minutes)"]
+    unit["Unit and component<br/>Go 308 cases, Python 357<br/>boundaries, bad input, rollback"]
     contract["Contract<br/>OpenAPI lint, Python-signed bundle verified in Go,<br/>Anthropic and OpenAI SDK fidelity"]
     conc["Fuzz and concurrency<br/>random input, race detector,<br/>parallel spend and suspensions"]
-    integ["Integration on the real stack<br/>33 tests: requests, governance, spend,<br/>telemetry, outages"]
+    integ["Integration on the real stack<br/>39 tests: requests, governance, spend,<br/>telemetry, outages, browser"]
     gates["Gates<br/>coverage at least 80%, lint, types,<br/>image scan, SBOM, deployment policy"]
   end
-  perf["AT THE MILESTONE GATE<br/>k6 performance: N1 overhead p95 < 10 ms,<br/>N3 API p95 < 300 ms (planned, step 6d)"]
+  perf["AT THE MILESTONE GATE<br/>k6 performance, p95 targets: gateway overhead<br/>under 10 ms, API under 300 ms, UI pages under 2 s"]
   done["Milestone done<br/>only when every level passes"]
 
   unit --> contract --> conc --> integ --> gates --> perf --> done
@@ -19,5 +19,5 @@ flowchart TB
   classDef ok fill:#eafaf0,stroke:#16a34a,stroke-width:2px
   class t1 title
   class unit,contract,conc,integ,gates lvl
-  class perf plan
+  class perf lvl
   class done ok

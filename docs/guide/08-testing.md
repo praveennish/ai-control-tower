@@ -24,14 +24,14 @@ much testing as the happy path.
 
 ![Test levels](../diagrams/svg/guide-test-levels.svg)
 
-Read the diagram top to bottom: the first five boxes run on every push to GitHub (about six minutes in
-CI); the performance suite runs at the milestone gate; and only when everything has passed is the
+Read the diagram top to bottom: the first five boxes run on every push to GitHub (about seven minutes
+in CI); the performance suite runs at the milestone gate; and only when everything has passed is the
 milestone done.
 
 ### Unit and component tests
 
 These test one package or one service at a time, in memory, in milliseconds: 308 Go test cases and
-249 Python tests today (9 of them deployment policy tests). Most of them are not happy-path tests.
+357 Python tests today (109 for the UI, 9 deployment policy tests). Most of them are not happy-path tests.
 They test the **boundaries**
 (`max_tokens` at the limit and one over it; a bundle exactly five minutes old and one second older;
 a spend reservation that exactly fills the cap and one nano-dollar more), **bad input** (unknown
@@ -70,9 +70,9 @@ swaps while requests are in flight.
 ### Integration tests on the real stack
 
 The integration suite starts the actual containers with Docker Compose — gateway, Control Tower,
-PostgreSQL, mock provider and the full observability stack — and tests them the way a client would,
+PostgreSQL, mock provider, UI and the full observability stack — and tests them the way a client would,
 over HTTP. Its settings are shortened so it runs in a few minutes (two-second polls, a 12-second
-staleness limit). Its 33 tests cover four groups:
+staleness limit). Its 39 tests cover five groups:
 
 - **requests** — chat and tool calls through the OpenAI SDK, governance headers, every refusal code,
   entitlement, provider failures mapped to the right errors;
@@ -81,18 +81,36 @@ staleness limit). Its 33 tests cover four groups:
 - **spend** — the cap reached and enforced, raising the cap, per-consumer reporting (chapter 6);
 - **telemetry and outages** — a trace in Tempo and its log line in Loki; the Control Tower stopped
   (fail closed at the limit, recover after); the database stopped (the gateway stays governed); the
-  provider stopped (a fast `502`, not a hang); a gateway with the wrong public key (never serves).
+  provider stopped (a fast `502`, not a hang); a gateway with the wrong public key (never serves);
+- **the UI** — a consumer onboarded in the UI calls the gateway with its key; a suspension made in the
+  UI stops it at the gateway; a viewer can't use the kill switch; and one test drives the UI in a real
+  Chromium browser, checking that the auto-refresh works under the strict security policy.
 
 These tests use real timings, so they prove the promises in the numbers. From the last CI run: a
 suspension took effect in about one second; fail-closed came 11.8 seconds into a 12-second limit; a
 trace reached Tempo in 3 seconds.
 
-### Performance tests (planned)
+### Performance tests
 
-A k6 load test will measure the two latency targets under load: the gateway adds less than 10 ms at
-p95 (measured by `act_gateway_overhead_seconds`, which excludes the provider's time), and the Control
-Tower API answers in less than 300 ms at p95. This is proposed as build step 6d, and Milestone 1
-cannot close without it.
+A k6 script (`tests/perf/m1.js`) checks the latency targets under load on the real Compose stack. It
+creates its own catalog, then runs three phases one after another, so they don't compete for the same
+machine:
+
+- **Gateway (N1):** 20 virtual users send chat requests for a minute. What counts is the gateway's
+  *own* time, without the provider: every response's `Server-Timing` header carries the gateway's
+  total and the provider call (`gw;dur=…, provider;dur=…`), and the difference is the overhead. This is
+  the gateway's own measurement, so a slow or busy load generator can't distort it. Target: p95 under
+  10 ms.
+- **Control Tower API (N3):** 5 users read the catalog, spend, suspensions and audit log, with an
+  occasional audited write. Target: p95 under 300 ms.
+- **UI (N3):** 3 signed-in users load the overview, the status panel, catalog pages and the kill
+  switch. Target: p95 under 2 seconds.
+
+Any missed target fails the run. It is a separate workflow (`perf`), started by hand, at the milestone
+gate, and whenever the suite changes, because load tests on shared CI machines are slower and noisier
+than the rest. The first run on a CI runner, against the mock provider: gateway overhead p95
+**0.23 ms** (median 0.05 ms) over 68,728 requests, Control Tower API p95 **64 ms**, UI pages p95
+**78 ms**. These numbers will be measured again on the cloud instance in step 7.
 
 ### Supply chain and deployment policy
 
@@ -141,6 +159,9 @@ The value of the levels shows in what each one found during Milestone 1:
   Debian packages (fixed by applying Debian security updates when the image is built). A policy test
   found the gateway's runtime image had no version at all; pinning it showed that line was no longer
   updated, so it moved to the maintained `distroless/static-debian13`, pinned by digest.
+- **k6 clears cookies between iterations** — the first UI load test reported pages loading in 5 ms,
+  which was too good to be true: every page was a redirect to the login page. The thresholds on
+  checks caught it, and the script now keeps each user signed in.
 - **The integration suite itself leaked connections** — OpenAI SDK clients were never closed. Because
   warnings are errors, one CI run failed *after* all 33 tests had passed, when Python found the open
   socket. The suite now closes every client it creates.
@@ -170,13 +191,18 @@ make scan
 ```
 
 ```bash
+make perf
+```
+
+```bash
 make integration
 ```
 
 `make test` runs the Go tests (with the race detector) and the Python tests; `make coverage` enforces
 the 80% gate; `make integration` starts the stack with test settings and runs the integration suite,
 including the observability checks; `make scan` runs the supply-chain checks (install Trivy once with
-`make trivy`). All of them run in CI on every push.
+`make trivy`); `make perf` runs the performance gate against the stack that `make integration` started
+(install k6 once with `make k6`). All of them run in CI on every push.
 
 ## Reading the code
 

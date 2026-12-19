@@ -16,7 +16,7 @@
 | **Fuzz** | Random input never crashes the parsers | `FuzzDecodeChatRequest`, `FuzzOpenBundle` | Short run on every push; long runs before a milestone | Built |
 | **Concurrency** | No data races; no double-processing under parallel requests | `go test -race`; concurrent bundle swaps; concurrent Control Tower changes | Every push (CI) | Built |
 | **Integration (end-to-end)** | The real services work together: Control Tower + PostgreSQL + gateway + mock, driven by an OpenAI SDK | `tests/integration/` on the Docker Compose stack (ADR-0028); `make integration` | Every push (CI job `integration`) | Built (39 tests, including a Chromium browser test of the UI) |
-| **Performance and stress** | NFR targets: N1 gateway overhead p95 < 10 ms; N3 Control Tower API p95 < 300 ms; N2 200 RPS (M3) | `tests/perf/`, k6 (ADR-0028) | Short smoke on push; full run at the milestone gate | **Planned**: end of Milestone 1, after telemetry |
+| **Performance** | NFR targets: N1 gateway overhead p95 < 10 ms; N3 Control Tower API p95 < 300 ms and UI pages p95 < 2 s; N2 200 RPS and stress (M3) | `tests/perf/m1.js`, k6 (ADR-0028); `make perf` | Separate `perf` workflow: by hand, at the milestone gate, and when the suite changes | Built (step 6d): N1 0.23 ms, N3 API 64 ms, UI 78 ms (p95, CI runner) |
 | **Resilience** | Fail-closed behaviour under outages (N5, P1 for every control, N6) | `tests/integration/test_3_resilience.py`: stops the Control Tower, the database and the provider | Every push (CI) | Built |
 | **Supply chain** (I3) | No fixable HIGH or CRITICAL vulnerability in dependencies or images; no committed secret; no HIGH Dockerfile misconfiguration; an SBOM per image | Trivy via `tools/ci/scan.sh` (CI jobs `supply-chain` and `images`); `make scan` | Every push (CI) | Built (step 6c) |
 | **Deployment policy** (I3) | The rules Trivy can't read in Compose: explicit image versions, non-root containers, secrets from variables, metrics port never published | `tests/policy/` | Every push (CI) | Built (step 6c, 9 tests) |
@@ -160,7 +160,7 @@ Every component is tested for:
 
 73 tests plus schema edge cases: reply shapes, validation, faults, rate limits, settings, and Anthropic SDK fidelity (`services/mock-provider/tests/`).
 
-## 4. Integration (built) and performance (next) suites — ADR-0028
+## 4. Integration and performance suites — ADR-0028
 
 **Integration (`tests/integration/`, pytest, built):** runs against the real Docker Compose stack with
 short timings (`docker-compose.integration.yml`: 2 s poll, 12 s staleness, 3 s provider timeout). Each run
@@ -168,10 +168,15 @@ creates its own catalog through the Control Tower API, so it can run again on th
 first run: kill switch effective in about 1 s; fail-closed 11.9 s after the Control Tower stopped (limit 12 s);
 recovery 2 s after it restarted.
 
-**Performance (`tests/perf/`):**
+**Performance (`tests/perf/m1.js`, built in step 6d):** three phases one after another, each with its
+own catalog.
 - **N1 gateway overhead:** the gateway reports its own time and the provider's in a `Server-Timing`
-  header, so overhead is measured exactly rather than estimated. Gate: p95 < 10 ms.
-- **N3 Control Tower API:** p95 < 300 ms on catalog reads and changes.
+  header, so overhead is measured exactly rather than estimated. Gate: p95 < 10 ms. First CI run:
+  0.23 ms (median 0.05 ms, p99 1.27 ms) over 68,728 requests. Cross-check: the
+  `act_gateway_overhead_seconds` histogram reported 0.97 ms, the most its smallest bucket (1 ms) can
+  resolve.
+- **N3 Control Tower API:** p95 < 300 ms on catalog reads and changes. First CI run: 64 ms.
+- **N3 UI pages:** p95 < 2 s for signed-in page loads. First CI run: 78 ms.
 - **N2 throughput (M3):** 200 RPS against the mock on the demo instance.
 - **Stress:** ramp until errors appear, to find the breaking point and show the gateway degrades
   safely (it refuses or times out; it never serves ungoverned traffic).

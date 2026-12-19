@@ -104,6 +104,30 @@ Found while building it:
 - Two services' test folders were both Python packages named `tests`, which collides; the UI's test
   helpers live in `uikit.py`, and mypy runs once per service.
 
+**6d — k6 performance gate (2026-12-19).** `tests/perf/m1.js` runs three phases one after another on
+the Compose stack, each with its own catalog: the gateway (20 users), the Control Tower API (5 users,
+reads plus occasional audited writes) and the UI (3 signed-in users). N1 is taken from each response's
+`Server-Timing` header (gateway total minus provider time), the gateway's own measurement, so the load
+generator can't distort it. Thresholds fail the run. Workflow `perf`: by hand, at the milestone gate,
+and when the suite changes; k6 2.4.0 installed against a pinned checksum; results kept 90 days.
+
+First CI run (CI runner, mock provider):
+
+| Requirement | Target | p95 |
+|---|---|---|
+| N1 gateway overhead, provider excluded | < 10 ms | **0.23 ms** (median 0.05, p99 1.27, max 31) over 68,728 requests |
+| N3 Control Tower API | < 300 ms | **64 ms** |
+| N3 UI pages | < 2 s | **78 ms** |
+
+- The cross-check against the gateway's `act_gateway_overhead_seconds` histogram reported 0.97 ms:
+  its smallest bucket is 1 ms, so it can only say "under 1 ms". **Recommendation:** add finer buckets
+  (0.1, 0.25 and 0.5 ms) so the Grafana overhead panel shows real values; a small change for the owner
+  to approve.
+- Found while building it: k6 clears cookies between iterations by default, so the first UI run
+  measured login redirects (5 ms "pages"). The check thresholds caught it; the script keeps users
+  signed in.
+- These are CI-runner numbers against the mock; step 7 measures again on the cloud instance.
+
 **Open point for the owner:** the third-party images in Compose (PostgreSQL, the OTel Collector,
 Tempo, Loki, Prometheus, Grafana) are pinned but not scanned. Recommendation: report them without
 failing now, and gate them in step 7 before anything runs in the cloud.

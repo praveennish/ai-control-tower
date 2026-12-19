@@ -2,7 +2,7 @@
 doc_type: website-product-brief
 product: AI Control Tower
 audience: website builder agent, then human visitors
-last_updated: 2026-12-11
+last_updated: 2026-12-19
 source_of_truth: docs/requirements/requirements.md (v1.1), docs/hld/, docs/adr/
 status_vocabulary: [Built, In progress, Planned, Backlog]
 repo: https://github.com/praveennish/ai-control-tower
@@ -25,7 +25,7 @@ branch: claude/tender-turing-1amkjh
 | Category | Enterprise AI platform governance: AI gateway + AI control tower |
 | Reference context | A UAE bank (CBUAE-regulated): data residency, sensitive-data handling, three lines of defence |
 | What it is today | A **reference implementation and working demo**, built in public, milestone by milestone. Not a commercial product. |
-| Current phase | Design complete (requirements, APIs, HLDs and 29 ADRs frozen or accepted); **Milestone 1 build in progress** (steps 1–6 done: the consumer API contract, the mock provider, the gateway core, the Control Tower with signed policy bundles, the hard spend cap, and end-to-end telemetry) |
+| Current phase | Design complete (requirements, APIs, HLDs and 29 ADRs frozen or accepted). **Milestone 1: every component is built and tested** (the consumer API contract, the mock provider, the AI Gateway, the Control Tower with signed policy bundles, the kill switch, the hard spend cap, end-to-end telemetry, the Control Tower UI, supply-chain checks and the performance gate). **Remaining: the first cloud deployment** with Terraform in the UAE region (step 7). Today the stack runs locally and in CI, not yet on AWS. |
 | Hosting | AWS **me-central-1 (UAE)**, created on demand with Terraform and destroyed after each demo |
 | Licence / source | Public GitHub repository |
 | Data | **Synthetic data only.** No real customer data, ever. |
@@ -104,10 +104,10 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 
 | ID | Capability | Milestone | Status |
 |---|---|---|---|
-| B1 | OpenAI-compatible `POST /v1/chat/completions` and `GET /v1/models`: one API, whatever the provider behind it | M1 | In progress |
-| B2 | Provider adapters: a mock provider (configurable latency, errors, rate limits) and Anthropic | M1 | In progress |
-| B3 | Per-consumer API keys, stored only as hashes | M1 | In progress |
-| B6 | Logical model aliases (e.g. `bank-chat-standard`) mapped to physical models through versioned routes | M1 | In progress |
+| B1 | OpenAI-compatible `POST /v1/chat/completions` and `GET /v1/models`: one API, whatever the provider behind it | M1 | **Built** |
+| B2 | Provider adapters: a mock provider (configurable latency, errors, rate limits) and Anthropic (tested against the mock with the official SDK; first real Anthropic calls come with the cloud deployment) | M1 | **Built** |
+| B3 | Per-consumer API keys, stored only as hashes | M1 | **Built** |
+| B6 | Logical model aliases (e.g. `bank-chat-standard`) mapped to physical models through versioned routes | M1 | **Built** |
 | B4 | Policy-as-code authorisation (OPA) on every call: consumer × model or tool × data class × region | M2 | Planned |
 | B5 | Quotas and rate limits per consumer, with `429` and `Retry-After` | M2 | Planned |
 | B8 | **MCP Gateway**: governs agent tool calls with a per-agent tool allow-list, argument validation and audit | M2 | Planned |
@@ -124,9 +124,9 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 
 | ID | Capability | Milestone | Status |
 |---|---|---|---|
-| A1 | Service catalog of providers, models, agents, MCP servers, tools and consumer apps. Each entry has an owner, team, risk tier, maximum data class, region and lifecycle state. Agents also record purpose, models, allowed tools, datasets and MCP connections. | M1 | In progress |
-| A2 | The gateway routes only to catalogued assets that have an owner and are approved | M1 | In progress |
-| A5 | **Kill switch**: suspend a consumer, a model alias, a route, or **all AI traffic**, effective within 15 seconds, fully audited. Agent-level suspension arrives with agent identity in M2. | M1 | In progress |
+| A1 | Service catalog of providers, models, agents, MCP servers, tools and consumer apps. Each entry has an owner, team, risk tier, maximum data class, region and lifecycle state. Agents also record purpose, models, allowed tools, datasets and MCP connections. | M1 | **Built** |
+| A2 | The gateway routes only to catalogued assets that have an owner and are approved | M1 | **Built** |
+| A5 | **Kill switch**: suspend a consumer, a model alias, a route, or **all AI traffic** from the API or the UI, effective within 15 seconds (about 1–1.5 s in tests with a 2 s poll), fully audited. Agent-level suspension arrives with agent identity in M2. | M1 | **Built** |
 | A3 | Dependency graph and impact analysis | — | Backlog |
 | A4 | Reference integration pattern catalog | — | Backlog |
 | A6 | **Shadow-agent discovery**: flags traffic from unregistered agents | — | Backlog (target M3) |
@@ -135,7 +135,7 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 
 | ID | Capability | Milestone | Status |
 |---|---|---|---|
-| C8 | Provider secrets held in AWS SSM Parameter Store (SecureString); never in config, logs, UI, Terraform state or git | M1 | In progress |
+| C8 | Provider secrets held in AWS SSM Parameter Store (SecureString); never in config, logs, UI, Terraform state or git (today: a git-ignored local file, with CI checks that no secret is committed; SSM arrives with the cloud deployment) | M1 | In progress |
 | C1 | Data classification per request: the higher of the declared and the detected class wins | M2 | Planned |
 | C2 | **UAE sensitive-data detection**: Emirates ID, UAE IBAN (checksum verified), card PAN (Luhn), +971 phone numbers, passport numbers, email addresses | M2 | Planned |
 | C3 | Redaction or tokenisation before any non-resident endpoint | M2 | Planned |
@@ -161,10 +161,10 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 
 | ID | Capability | Milestone | Status |
 |---|---|---|---|
-| E1 | End-to-end OpenTelemetry tracing with **GenAI semantic conventions**: consumer → gateway → provider | M1 | In progress |
-| E2 | Metrics by consumer, model and provider: requests, errors, latency, tokens | M1 | In progress |
-| E3 | Structured JSON logs correlated by `trace_id` | M1 | In progress |
-| M3 | Grafana dashboards provisioned as code | M1 | In progress |
+| E1 | End-to-end OpenTelemetry tracing with **GenAI semantic conventions**: consumer → gateway → provider | M1 | **Built** |
+| E2 | Metrics by consumer, model and provider: requests, errors, latency, tokens | M1 | **Built** |
+| E3 | Structured JSON logs correlated by `trace_id` | M1 | **Built** |
+| M3 | Grafana dashboards provisioned as code | M1 | **Built** |
 | E4 | Quality signals: task-outcome feedback, eval scores, guardrail rates | M3 | Planned |
 | E5 | One correlated view of availability, latency, quality and consumption, drilling down to a single trace | M3 | Planned |
 | E6 | Agent-run view (a multi-step agent run as one story) | — | Backlog |
@@ -201,7 +201,7 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 
 | ID | Capability | Milestone | Status |
 |---|---|---|---|
-| L4 | **Hard daily spend cap** per paid provider (default USD 5). The gateway reserves the worst-case cost before each call, so concurrent requests can't overshoot. | M1 | In progress |
+| L4 | **Hard daily spend cap** per paid provider (default USD 5). The gateway reserves the worst-case cost before each call, so concurrent requests can't overshoot. | M1 | **Built** |
 | H1 | Metering per request (tokens in, out and cached; cost) against a versioned price book | M5 | Planned |
 | H2 | Cost attribution by consumer, team, cost centre, use case and agent | M5 | Planned |
 | H3 | **Cost per successful task**: what an outcome costs, not just what tokens cost | M5 | Planned |
@@ -233,11 +233,14 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 | ID | Capability | Milestone | Status |
 |---|---|---|---|
 | — | Monorepo with a Go gateway and Python services, health endpoints and tests | M1 | **Built** |
-| — | CI on every push: Go format, vet and race tests; Python lint, format, strict typing and tests; container builds for all 4 images | M1 | **Built** |
-| — | 26 Architecture Decision Records, all accepted | — | **Built** |
+| — | CI on every push: Go format, vet, race tests and fuzzing; Python lint, format, strict typing and tests; coverage gates at 80% (actual: Go 91%, Python 99%); container builds for all 4 images | M1 | **Built** |
+| — | **Integration tests on the real stack** in CI (39 tests): requests, governance, spend cap, telemetry, outages (Control Tower, database, provider) and a real-browser test of the UI | M1 | **Built** |
+| — | **Performance gate** with k6: gateway overhead p95 < 10 ms (N1), Control Tower API p95 < 300 ms and UI pages p95 < 2 s (N3); a separate workflow that fails on any missed target | M1 | **Built** |
+| — | 29 Architecture Decision Records, all accepted | — | **Built** |
 | — | Diagrams as code: Mermaid sources rendered to SVG and PNG | — | **Built** |
+| — | **Explained guide**: eight chapters that walk through every flow diagram by diagram (`docs/guide/`) | — | **Built** |
 | — | **Consumer API contract** (OpenAPI 3.1, OpenAI-compatible, tool calling included), linted in CI with schema-checked examples | M1 | **Built** |
-| I3 | Full CI gates: adds policy tests, image scanning and SBOM | M1 | Done (Trivy, CycloneDX SBOM per image) |
+| I3 | Full CI gates: adds policy tests, image scanning and SBOM (Trivy scans dependencies, secrets, Dockerfiles and every image; a CycloneDX SBOM per image) | M1 | **Built** |
 | I1 | Python SDK and sample agent with trace propagation | — | Backlog |
 | I2 | Golden-path template for new AI services | — | Backlog |
 | I4 | Service maturity scorecards | — | Backlog |
@@ -246,10 +249,10 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 
 | ID | Capability | Milestone | Status |
 |---|---|---|---|
-| L5 | **Terraform** setup and teardown of all AWS resources, one command each way, no orphaned billable resources | M1 | In progress |
-| L6 | Cost guardrails: AWS Budgets alarm, the Anthropic daily cap, optional instance auto-stop | M1 | In progress |
-| L1 | Run profiles: `dev` (mock), `test` (Anthropic), `demo` (Anthropic + fault injection), visible in the UI and response headers | M1 | Built (profile shown in the UI header and the `X-ACT-Profile` response header) |
-| M1 | Control Tower UI: overview and catalog pages | M1 | Built (step 6b): also onboarding and the kill switch, with three demo roles |
+| L5 | **Terraform** setup and teardown of all AWS resources, one command each way, no orphaned billable resources (next: step 7) | M1 | In progress |
+| L6 | Cost guardrails: AWS Budgets alarm, the Anthropic daily cap, optional instance auto-stop (the daily cap is built; the AWS parts come with step 7) | M1 | In progress |
+| L1 | Run profiles: `dev` (mock), `test` (Anthropic), `demo` (Anthropic + fault injection), visible in the UI header and the `X-ACT-Profile` response header | M1 | **Built** |
+| M1 | Control Tower UI: overview and catalog pages, plus consumer onboarding (key shown once) and the kill switch, with three demo logins (viewer, operator, admin) | M1 | **Built** |
 | L2 | Seeded synthetic bank data and scripted demo stories | M5 | Planned |
 | L3 | One-click demo reset | M5 | Planned |
 | M1+ | Complete Control Tower UI: access and policies, reliability, FinOps, controls and audit, lifecycle, vendors, governance | M5 | Planned |
@@ -267,7 +270,28 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 
 Counts: 55 Must requirements across the 5 milestones (18 / 12 / 8 / 10 / 7), plus about 35 Should and Could items in the backlog.
 
+### Milestone 1 progress (build in public)
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Consumer API contract (OpenAPI 3.1, OpenAI-compatible) | **Built** |
+| 2 | Mock provider speaking the Anthropic Messages API, with fault injection | **Built** |
+| 3 | AI Gateway core: keys, routing, translation to Anthropic, error mapping | **Built** |
+| 4 | Control Tower: catalog, keys, Ed25519-signed policy bundles, kill switch | **Built** |
+| 5 | Hard daily spend cap by cost reservation | **Built** |
+| 6 | Telemetry: OpenTelemetry traces, Prometheus metrics, JSON logs, Grafana dashboards | **Built** |
+| 6a | Toolchain on a supported Go release (1.27) | **Built** |
+| 6b | Control Tower UI: login, overview, catalog, onboarding, kill switch | **Built** |
+| 6c | Supply-chain gate: vulnerability, secret and configuration scans; SBOM per image | **Built** |
+| 6d | Performance gate with k6 (N1, N3) | **Built** |
+| 7 | Terraform and the first cloud run in AWS me-central-1 (UAE); next, after the owner approves the cost | In progress |
+
+Milestone 1 is called done only when every test level passes and the stack has been brought up and torn
+down in the cloud.
+
 ## 9. Signature demo moments (good for a "See it in action" section)
+
+Moments 1–3 are built and run on every push in CI against the real stack; the UI makes moments 2 and 3 clickable. They become public demos with the cloud deployment.
 
 1. **Governed or not served (M1).** Stop the Control Tower. Traffic keeps flowing on the last signed policy, with a staleness clock counting up on screen. At 5 minutes the gateway refuses with `503 governance_unavailable`. Start the Control Tower again and traffic recovers automatically.
 2. **The big red button (M1).** Suspend a consumer, or all AI traffic. Within 15 seconds every call gets `403 asset_suspended`. Resume, and service returns. Every action appears in the audit trail.
@@ -285,7 +309,7 @@ Counts: 55 Must requirements across the 5 milestones (18 / 12 / 8 / 10 / 7), plu
 | AI Gateway | **Go** 1.27 (standard library first, `slog`) | Runtime control plane: authentication, routing, policy, spend reservation, telemetry. Target overhead p95 < 10 ms. |
 | MCP Gateway (M2) | Go | Runtime control for agent tool calls |
 | Control Tower service | **Python** 3.12, FastAPI | Catalog, consumer keys, signed policy bundle, suspensions, usage and spend aggregation |
-| Control Tower UI | FastAPI + Jinja2 + HTMX | Server-rendered admin UI that uses the Control Tower API only |
+| Control Tower UI | FastAPI + Jinja2 + HTMX | Server-rendered admin UI that uses the Control Tower API only; role-based demo logins, CSRF protection and a strict Content-Security-Policy |
 | Mock provider | Python, FastAPI | Speaks a subset of the Anthropic Messages API, with configurable faults |
 | LLM provider (test/demo) | Anthropic API | Real model calls in `test` and `demo` profiles; flagged as **non-resident** |
 | Database | PostgreSQL | Catalog, keys (hashed), suspensions, usage |
@@ -295,6 +319,7 @@ Counts: 55 Must requirements across the 5 milestones (18 / 12 / 8 / 10 / 7), plu
 | Infrastructure | Terraform (S3 state with native locking), one EC2 instance running Docker Compose, AWS me-central-1 | Ephemeral, cheap, reproducible |
 | Delivery | GitHub Actions, GitHub Container Registry | CI on every push, container images |
 | Python tooling | uv workspace, Ruff, mypy (strict), pytest | |
+| Quality gates | Trivy (vulnerabilities, secrets, misconfiguration, CycloneDX SBOM), k6 (performance), Playwright (browser) | Supply chain and performance checked like code |
 
 **Request flow (chat completion):** Bank app → HTTPS edge → AI Gateway checks bundle freshness → key →
 suspensions → entitlement → spend reservation → resolves the alias to a versioned route → calls the
@@ -321,7 +346,9 @@ Use the wording "**designed to support**" or "**mapped to**". Never write "compl
 | ISO/IEC 27001, ISO/IEC 42001, NIST AI RMF, OWASP Top 10 for LLM Applications, BCBS operational resilience | Control register mappings and guardrails |
 
 Security baseline: TLS everywhere; least privilege; non-root containers; secrets only in SSM; API keys stored
-as hashes; signed policy; SSM Session Manager for host access (no SSH); tamper-evident audit (M2);
+as hashes; UI passwords hashed with scrypt (the UI holds only the hashes), signed SameSite=Strict
+session cookies, CSRF tokens and a strict Content-Security-Policy; signed policy; every image scanned
+and inventoried (SBOM) in CI; SSM Session Manager for host access (no SSH); tamper-evident audit (M2);
 OWASP ASVS L2 target for APIs.
 
 ## 12. What makes it different
@@ -351,10 +378,19 @@ Raw URL pattern: `https://raw.githubusercontent.com/praveennish/ai-control-tower
 | `hld-uc04-spend-cap` | The daily spend cap by reservation | FinOps / demo moment 3 |
 | `hld-uc05-telemetry` | One trace from client to provider | Observability |
 | `hld-uc06-kill-switch` and `-seq` | Suspend and resume within 15 s | Oversight / demo moment 2 |
+| `guide-two-loops` | The two separate paths: requests decided in memory, policy pulled in the background | Home / how it works |
+| `guide-catalog-lifecycle` | The approval chain from team to signed bundle | Catalog |
+| `guide-test-levels` | The test levels behind the definition of done | Engineering |
+
+**UI screenshots** (PNG, synthetic test data): `docs/guide/images/ui-overview.png` (the live overview) and
+`docs/guide/images/ui-kill-switch.png` (the kill switch). Raw URL pattern:
+`https://raw.githubusercontent.com/praveennish/ai-control-tower/claude/tender-turing-1amkjh/docs/guide/images/<name>.png`
 
 ## 14. Claims the website must NOT make
 
 - No customers, users, deployments or production traffic. It's a reference implementation and demo.
+- Don't say it runs in the cloud yet: until step 7 it runs locally and in CI only.
+- Quote performance numbers only from the CI performance gate, and say they were measured on a CI runner against the mock provider.
 - No "compliant with" or "certified" for any regulation or standard; use "designed to support" or "mapped to".
 - Don't describe Planned or Backlog features as available. Label them "Roadmap" or "Coming in Mx".
 - No real bank names, logos or customer data; the demo uses **synthetic data only**.
