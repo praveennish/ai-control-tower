@@ -1,6 +1,6 @@
 # Developer entry points. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down seed dev-secrets coverage fuzz integration scan trivy
+.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down seed dev-secrets coverage fuzz integration scan trivy perf k6
 
 REDOCLY := REDOCLY_TELEMETRY=off npx --yes @redocly/cli@2.84.0
 
@@ -25,6 +25,12 @@ coverage: ## Test coverage for Go and Python (gate: 80%, N15)
 fuzz: ## Longer fuzz runs before a milestone gate (2 minutes per target)
 	cd gateway && go test -run='^$$' -fuzz=FuzzDecodeChatRequest -fuzztime=2m ./internal/openai
 	cd gateway && go test -run='^$$' -fuzz=FuzzOpenBundle -fuzztime=2m ./internal/bundle
+
+perf: ## k6 performance gate (N1, N3) against the stack from `make integration`; needs k6 (make k6)
+	set -a && . deploy/compose/.env && set +a && ACT_MOCK_URL=http://mock-provider:8002 k6 run tests/perf/m1.js
+
+k6: ## Install the pinned, checksum-verified k6 into ~/.local/bin
+	tools/ci/install-k6.sh "$$HOME/.local/bin"
 
 scan: ## Supply-chain checks: dependency CVEs, secrets, Dockerfile config (needs trivy; see make trivy)
 	tools/ci/scan.sh deps

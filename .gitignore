@@ -16,3 +16,7 @@ cover.out
 .coverage
 .coverage.*
 cover.out
+
+# k6 results (make perf)
+perf-summary.md
+perf-summary.json
