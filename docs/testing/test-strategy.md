@@ -15,7 +15,7 @@
 | **Contract** | Two sides agree on a format | OpenAPI lint; Python-signed bundle verified in Go (`testdata/contract.json`); Anthropic and OpenAI SDK fidelity tests | Every push (CI) | Built |
 | **Fuzz** | Random input never crashes the parsers | `FuzzDecodeChatRequest`, `FuzzOpenBundle` | Short run on every push; long runs before a milestone | Built |
 | **Concurrency** | No data races; no double-processing under parallel requests | `go test -race`; concurrent bundle swaps; concurrent Control Tower changes | Every push (CI) | Built |
-| **Integration (end-to-end)** | The real services work together: Control Tower + PostgreSQL + gateway + mock, driven by an OpenAI SDK | `tests/integration/` on the Docker Compose stack (ADR-0028); `make integration` | Every push (CI job `integration`) | Built (33 tests) |
+| **Integration (end-to-end)** | The real services work together: Control Tower + PostgreSQL + gateway + mock, driven by an OpenAI SDK | `tests/integration/` on the Docker Compose stack (ADR-0028); `make integration` | Every push (CI job `integration`) | Built (39 tests, including a Chromium browser test of the UI) |
 | **Performance and stress** | NFR targets: N1 gateway overhead p95 < 10 ms; N3 Control Tower API p95 < 300 ms; N2 200 RPS (M3) | `tests/perf/`, k6 (ADR-0028) | Short smoke on push; full run at the milestone gate | **Planned**: end of Milestone 1, after telemetry |
 | **Resilience** | Fail-closed behaviour under outages (N5, P1 for every control, N6) | `tests/integration/test_3_resilience.py`: stops the Control Tower, the database and the provider | Every push (CI) | Built |
 | **Supply chain** (I3) | No fixable HIGH or CRITICAL vulnerability in dependencies or images; no committed secret; no HIGH Dockerfile misconfiguration; an SBOM per image | Trivy via `tools/ci/scan.sh` (CI jobs `supply-chain` and `images`); `make scan` | Every push (CI) | Built (step 6c) |
@@ -138,6 +138,23 @@ Every component is tested for:
 | Other consumers unaffected | isolation | ✅ `TestSuspendingAnotherConsumerDoesNotAffectThisOne` |
 | Alias, route, consumer and global suspensions take effect within one poll; others unaffected; resume works | integration | ✅ `it/test_2_governance.py` |
 | Route update serves a new version (`@v2`); audit and System API show the activity | integration | ✅ `it/test_route_update_creates_a_new_version`, `test_audit_and_system_views` |
+
+### Control Tower UI (step 6b)
+
+| Scenario | Kind | Test |
+|---|---|---|
+| Every page needs a login; an expired session during an HTMX refresh goes to the login page | security | ✅ `test_pages_need_a_login`, `test_an_expired_session_during_an_htmx_refresh_goes_to_login` |
+| Wrong password, unknown user and empty password all get one generic answer; no session | negative | ✅ `test_wrong_credentials_get_one_generic_message` |
+| CSRF token required on login, logout, suspend, resume and onboard; a forged token changes nothing | security | ✅ `test_*_needs_the_csrf_token`, `test_login_without_the_csrf_token_is_refused` |
+| Login only redirects to local pages; it rotates the CSRF token; cookie is HttpOnly, SameSite=Strict, Secure | security | ✅ `test_login_only_redirects_to_local_pages`, `test_login_rotates_the_csrf_token`, `test_session_cookie_flags` |
+| Strict CSP, no inline styles, `no-store` on pages, frame and sniffing protection | security | ✅ `test_security_headers` |
+| Viewer can't suspend; viewer and operator can't onboard; nothing reaches the Control Tower | roles | ✅ `test_a_viewer_sees_suspensions_but_cannot_change_them`, `test_only_an_admin_can_onboard` |
+| Suspend and resume with the person's name; global stop needs a confirmation; bad kinds and IDs refused before any call | positive / negative | ✅ `test_operator_suspends_and_resumes_with_their_name`, `test_global_stop_needs_an_explicit_confirmation`, `test_resume_checks_the_suspension_id` |
+| Onboarding creates, approves and issues a key shown once; refusals keep the form; only approved aliases offered | positive / negative | ✅ `test_admin_onboards_a_consumer_and_sees_the_key_once`, `test_a_refused_onboarding_keeps_the_form` |
+| Control Tower down or failing: a clear page, no internal details | resilience | ✅ `test_control_tower_down`, `test_control_tower_server_error` |
+| Passwords: scrypt round trip, weak or malformed hashes rejected; settings fail fast; dev-secrets output is valid | unit | ✅ `test_units.py` |
+| On the real stack: a consumer onboarded in the UI calls the gateway; a UI suspension returns 403 at the gateway, then resume restores 200; audit names `ui:operator` / `ui:admin` | integration | ✅ `it/test_2_ui.py` |
+| In Chromium: login, HTMX loads under the CSP and refreshes the status panel, suspend and resume an alias, no CSP violations | browser | ✅ `it/test_ui_in_a_real_browser` |
 
 ### Mock provider
 

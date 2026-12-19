@@ -23,9 +23,15 @@ then an agent is identified only by a header it sends itself, which anyone could
 
 ![Kill switch components](../diagrams/svg/hld-uc06-kill-switch.svg)
 
-**(1)–(2) The operator acts.** In the UI (or directly through the API) the operator chooses what to
-suspend and must give a **reason**. The call is `POST /api/v1/suspensions` with, for example,
-`{"asset_kind": "consumer", "asset_id": "dispute-assistant", "reason": "key exposed in a ticket"}`.
+![The kill switch page](images/ui-kill-switch.png)
+
+**(1)–(2) The operator acts.** On the UI's **Kill switch** page (or directly through the API) the
+operator chooses what to suspend and must give a **reason**. Only the `operator` and `admin` logins
+see the form; a `viewer` sees the list of suspensions only. A global stop needs an extra tick box
+("I understand a global suspension stops all AI traffic"), so it can't happen by a slip. The call is
+`POST /api/v1/suspensions` with, for example,
+`{"asset_kind": "consumer", "asset_id": "dispute-assistant", "reason": "key exposed in a ticket"}`,
+and the UI sends the signed-in person as `X-Acting-User: ui:operator`.
 
 **(3) The Control Tower records it.** In one transaction it stores the suspension, writes an audit event
 with the operator's name and the reason, and raises the bundle version. If the asset doesn't exist the

@@ -58,18 +58,23 @@ from the gateways.
 
 ![Onboarding](../diagrams/svg/hld-uc02-onboarding.svg)
 
-This is the planned flow through the Control Tower UI (the UI arrives in step 6b; today the same calls
-are made to the Control Tower API, or by `make seed` for the demo data).
+This is the flow through the Control Tower UI's **Onboard** page, which only the `admin` login can
+open. Scripts can make the same three calls to the Control Tower API, and `make seed` does so for the
+demo data.
 
-**(1)–(3) Create the consumer.** The admin fills in the onboarding form: name, owning team, risk tier,
-and the aliases the application needs. The UI calls `POST /api/v1/consumers`. The Control Tower checks
-the owner, the team and that every alias is an approved route, then stores it as a draft. An approval
-step (`POST …/approve`) makes it active.
+**(1)–(3) Create the consumer.** The admin fills in the onboarding form: an ID, a name, the accountable
+owner, the owning team, the risk tier, and the models the application needs. The form offers only
+**approved** aliases, so it can't entitle anyone to a draft. The UI calls `POST /api/v1/consumers`. The
+Control Tower checks the owner, the team and that every alias is an approved route, then stores it as
+a draft. If it refuses (for example, the ID is taken), the form comes back with the reason and with
+everything that was typed. The UI then approves the consumer (`POST …/approve`).
 
 **(4)–(7) Issue a key.** `POST /api/v1/consumers/{id}/keys`. The Control Tower generates a key with 256
 bits of randomness and the prefix `act_live_`, stores its SHA-256 hash and the first few characters (so
-an admin can recognise it in a list), and returns the full key **once**. It is never shown again and
-cannot be retrieved: if it is lost, a new key is issued and the old one revoked.
+an admin can recognise it in a list), and returns the full key **once**. The UI shows it on a page
+marked "will not be shown again" and sent with `Cache-Control: no-store`, so the browser keeps no copy.
+Afterwards the consumer's page lists only the prefix. The key can't be retrieved: if it is lost, a new
+key is issued and the old one revoked.
 
 **(8)–(9) The gateways learn about it.** Issuing the key raised the catalog version, so at the next poll
 each gateway receives a bundle containing the new hash and the consumer's entitlements.
@@ -91,6 +96,14 @@ The Control Tower API has two kinds of caller, each with its own service token. 
 (held by the UI and admin scripts) can read and change the catalog. The **gateway token** can only fetch
 bundles and report usage. Tokens are compared in constant time, so response timing reveals nothing about
 a wrong token.
+
+**Who may use the UI.** There are three demo logins, and the username is the role: `viewer` reads
+everything, `operator` can also suspend and resume, and `admin` can also onboard. Passwords are hashed
+with scrypt, a deliberately slow, memory-hard hash, because people choose passwords and they can be
+guessed (unlike API keys). The UI process receives only the hashes. The session is a signed cookie
+(HttpOnly, SameSite=Strict, HTTPS-only in the cloud), every form carries a CSRF token, and the pages
+send a strict Content-Security-Policy that allows no inline script or style. Single sign-on (OIDC) is
+on the backlog.
 
 Every change must also name the **person** acting, in the `X-Acting-User` header — the UI passes the
 logged-in user. The change and an **audit event** (who, what, which asset, when, and any reason given)

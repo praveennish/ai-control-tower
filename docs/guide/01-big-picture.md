@@ -49,13 +49,24 @@ enforces.
 runs its real provider code in development at zero cost. It can be told to be slow, to fail, or to
 rate-limit, which is how failure behaviour is tested and demonstrated.
 
-**Control Tower — the green box (service built; UI planned, step 6b).** The *governance* layer, in
+**Control Tower — the green box.** The *governance* layer, in
 Python. The **Control Tower service** keeps the catalog of every AI asset (providers, models, routes,
 applications, agents, tool servers), each with an owner and an approval state; it issues API keys,
 holds the kill switch, records an audit trail of every change, and turns all of that into a **signed
-policy bundle** for the gateways. **PostgreSQL** is where that state lives. The **UI** will be the
-screens through which admins do all this; it will call the Control Tower's API like any other client.
-In IBM's terms this is the *control tower*: the layer that decides and observes.
+policy bundle** for the gateways. **PostgreSQL** is where that state lives. The **UI** is the screens
+through which people do this: an overview of the live system, the catalog, onboarding and the kill
+switch. It holds no data of its own and calls the Control Tower's API like any other client, passing
+the signed-in person's name so the audit trail says who acted. In IBM's terms this is the *control
+tower*: the layer that decides and observes.
+
+![The Control Tower UI overview](images/ui-overview.png)
+
+The overview above shows, top to bottom: the policy version and its signing key; each gateway with how
+long ago it last fetched policy (green "fresh" within 45 seconds, amber "late" up to the five-minute
+fail-closed limit, red "silent" beyond it); whether anything is suspended; today's spend against each
+provider's cap; and the most recent audited changes, here made through the UI by `ui:admin` and
+`ui:operator`. The status panel refreshes itself every 10 seconds. The run profile (`dev`, `test` or
+`demo`) is always visible in the header.
 
 **Observability — the purple box (built).** The gateway and the Control Tower send traces to the
 **OpenTelemetry Collector**, which forwards them to **Tempo**; they expose metrics that **Prometheus**

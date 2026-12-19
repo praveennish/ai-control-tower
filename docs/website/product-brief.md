@@ -248,8 +248,8 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 |---|---|---|---|
 | L5 | **Terraform** setup and teardown of all AWS resources, one command each way, no orphaned billable resources | M1 | In progress |
 | L6 | Cost guardrails: AWS Budgets alarm, the Anthropic daily cap, optional instance auto-stop | M1 | In progress |
-| L1 | Run profiles: `dev` (mock), `test` (Anthropic), `demo` (Anthropic + fault injection), visible in the UI and response headers | M1 | In progress |
-| M1 | Control Tower UI: overview and catalog pages | M1 | In progress |
+| L1 | Run profiles: `dev` (mock), `test` (Anthropic), `demo` (Anthropic + fault injection), visible in the UI and response headers | M1 | Built (profile shown in the UI header and the `X-ACT-Profile` response header) |
+| M1 | Control Tower UI: overview and catalog pages | M1 | Built (step 6b): also onboarding and the kill switch, with three demo roles |
 | L2 | Seeded synthetic bank data and scripted demo stories | M5 | Planned |
 | L3 | One-click demo reset | M5 | Planned |
 | M1+ | Complete Control Tower UI: access and policies, reliability, FinOps, controls and audit, lifecycle, vendors, governance | M5 | Planned |

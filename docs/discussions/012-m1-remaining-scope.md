@@ -74,6 +74,36 @@ Results: CI 9/9 green; all four images clean at the gate; SBOMs of about 40 (gat
 Tower) and 111 (UI, mock provider) entries kept for 90 days; Python 249 tests (98.8%); integration
 33/33.
 
+**6b — Control Tower UI shell (2026-12-19).** `services/ui`: FastAPI, Jinja2 and HTMX (ADR-0012),
+calling only the Control Tower API (ADR-0010). Pages: login; overview (run profile, policy version,
+gateway freshness, spend against caps, suspensions, recent audited changes, refreshing every 10 s);
+catalog list and detail for all seven asset kinds; onboarding (admin); kill switch (operator).
+
+Implementation decisions, within S1 and S2:
+
+| ID | Decision | Why |
+|---|---|---|
+| U1 | Passwords hashed with **scrypt from Python's standard library**; `make dev-secrets` writes the passwords (for people and tests) and their hashes; Compose passes the UI **only the hashes** | No new dependency; a memory dump of the UI reveals no password |
+| U2 | Session in Starlette's signed cookie (itsdangerous): HttpOnly, SameSite=Strict, Secure unless `UI_SECURE_COOKIES=0` (local http only); 8-hour lifetime; login clears the session and issues a new CSRF token | Standard, small; no server-side session store needed for a demo |
+| U3 | A CSRF token in every form, compared in constant time, on top of SameSite=Strict | Defence in depth: either one alone would stop the usual attacks |
+| U4 | A strict Content-Security-Policy with no inline script or style, `no-store` on every page, `X-Frame-Options: DENY` | The key page must never be cached; the policy blocks injected scripts |
+| U5 | htmx **2.0.11** vendored into the image, after checking the npm tarball against its published integrity hash | No third-party CDN at run time, and the CSP can stay `'self'` |
+| U6 | A wrong username costs one slow hash too, and every login failure gets the same message | Response time and wording don't reveal which usernames exist |
+| U7 | The UI validates IDs before building API paths (`sus_` plus 16 hex characters, catalog slugs) | A crafted ID can't reach another Control Tower endpoint |
+| U8 | Audit identity is `ui:<role>` | The Control Tower's audit log shows that a change came through the UI, and which role made it |
+
+Results: 109 UI unit tests against an in-memory fake Control Tower (99% coverage). 6 integration tests
+on the real Compose stack in CI (39/39 in total): a consumer onboarded in the UI made a gateway call
+with its key 2.0 s later; a suspension made in the UI returned `403` at the gateway after 1.5 s, and
+resume restored `200`; a Chromium test confirms the HTMX refresh works under the CSP with no
+violations. Python 357 tests, 98.9% coverage. CI 9/9 green; the UI image passes the Trivy gate.
+
+Found while building it:
+
+- `.coverage` (generated test data) had been committed in an earlier step; it is now ignored.
+- Two services' test folders were both Python packages named `tests`, which collides; the UI's test
+  helpers live in `uikit.py`, and mypy runs once per service.
+
 **Open point for the owner:** the third-party images in Compose (PostgreSQL, the OTel Collector,
 Tempo, Loki, Prometheus, Grafana) are pinned but not scanned. Recommendation: report them without
 failing now, and gate them in step 7 before anything runs in the cloud.

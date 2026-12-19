@@ -38,6 +38,17 @@ make test    # Go + Python tests
 make lint    # gofmt, go vet, ruff, mypy --strict
 ```
 
+To run the whole stack (needs Docker):
+
+```bash
+make dev-secrets   # once: signing key, tokens and demo logins in deploy/compose/.env
+make up            # gateway :8080, UI :8001, Grafana :3000
+make seed          # synthetic demo catalog; prints demo consumer keys
+```
+
+Sign in to the UI at <http://localhost:8001> as `viewer`, `operator` or `admin`; the passwords are the
+`UI_DEMO_PASSWORD_*` lines in `deploy/compose/.env`.
+
 ## Documents
 
 - [Working agreement](docs/discussions/000-working-agreement.md)
