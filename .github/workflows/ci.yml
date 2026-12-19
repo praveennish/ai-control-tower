@@ -4,6 +4,7 @@ on:
   push:
     branches: ["**"]
   pull_request:
+  workflow_dispatch: # "Run workflow" in the Actions tab, for example to publish images on demand
 
 permissions:
   contents: read
@@ -208,7 +209,7 @@ jobs:
       # Publish the image that was just scanned, tagged with the commit SHA (ADR-0015). Off until the
       # owner sets the repository variable PUBLISH_IMAGES to true (discussion 013).
       - name: publish to GHCR (only when PUBLISH_IMAGES is true)
-        if: github.event_name == 'push' && vars.PUBLISH_IMAGES == 'true'
+        if: github.event_name != 'pull_request' && vars.PUBLISH_IMAGES == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

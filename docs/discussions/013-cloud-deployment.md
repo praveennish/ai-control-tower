@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **7a done** (written and validated, nothing applied) 2026-12-19 (owner: "Write terraform first"). **7b waits for the owner's cost approval.** |
+| Status | **7a done** (written and validated, nothing applied) 2026-12-19 (owner: "Write terraform first"). **7b cost approved** 2026-12-19 (owner: "Approve step 7b"); waiting for the owner to run it (runbook in `infra/terraform/README.md`). |
 | Requirements | L5, L6, C8, N8, N16, N18 (UC-0); ADR-0013, ADR-0015, ADR-0016, ADR-0017, ADR-0019, ADR-0022 |
 | Output | `infra/terraform/bootstrap`, `infra/terraform/environment`, `deploy/compose/docker-compose.cloud.yml`, `deploy/compose/caddy/Caddyfile`, `scripts/secrets.sh`, CI Terraform checks and a gated GHCR publish |
 
@@ -78,6 +78,11 @@ Trivy (step 6c) now scans the Terraform. Its first run reported two findings, re
 
 ## 5. Questions for the owner (before 7b)
 
+Question 1 answered: **approved** (2026-12-19). Questions 2–5 are answered by carrying out the
+runbook's preparation steps (region, images, budget email); the two exceptions stay recorded until the
+owner decides otherwise.
+
+
 1. **Cost:** approve step 7b, the first `terraform apply` in me-central-1, at about USD 0.45 per
    four-hour session and USD 2–3 for Milestone 1 sign-off, in the dev profile (mock, no Anthropic cost)?
 2. **Account:** is me-central-1 enabled on the AWS account (it is an opt-in region)? The apply runs from
@@ -86,3 +91,14 @@ Trivy (step 6c) now scans the Terraform. Its first run reported two findings, re
    packages public after the first publish, so the instance needs no pull token?
 4. **Exceptions:** accept the two Trivy exceptions in section 3, or pay for the alternatives?
 5. **Budget:** USD 20 a month, and the email address to give at apply time?
+
+## 6. Before handing over (7b preparation)
+
+- A review of the boot path found a race: the Elastic IP is attached a few seconds after the instance
+  starts, so the first package install could run with no internet route. The boot script now waits
+  for internet access (up to 10 minutes).
+- Added `act-compose` on the instance (seeding and operations), `scripts/leftovers.sh` (lists anything
+  still tagged after `destroy`, L5), and a manual *Run workflow* trigger on CI for publishing images.
+- The rendered boot script was checked with auto-stop on and off (bash syntax), and the secrets script
+  runs its generators in an isolated environment, so it works in CloudShell and leaves a developer's
+  environment untouched.

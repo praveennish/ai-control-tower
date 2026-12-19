@@ -39,7 +39,8 @@ while IFS='=' read -r name value; do
     UI_DEMO_PASSWORD_*) put "$name" "$value" /act/demo ;;
     *) put "$name" "$value" /act/runtime ;;
   esac
-done < <(uv run --quiet python -m act_control_tower dev-secrets; uv run --quiet python -m act_ui dev-secrets)
+done < <(uv run --quiet --isolated --no-dev --package control-tower python -m act_control_tower dev-secrets
+         uv run --quiet --isolated --no-dev --package ui python -m act_ui dev-secrets)
 
 # The Anthropic key is only needed for the test and demo profiles (dev uses the mock).
 read -r -s -p "Anthropic API key (Enter to skip; needed only for test and demo): " anthropic

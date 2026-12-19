@@ -5,6 +5,14 @@ set -euo pipefail
 exec > >(tee -a /var/log/act-boot.log) 2>&1
 echo "act: first boot of release ${release}"
 
+# The Elastic IP is attached a few seconds after the instance starts; until then there is no route to
+# the internet. Wait for it (up to 10 minutes) instead of failing the first package install.
+for attempt in $(seq 1 120); do
+  if curl -fsS --max-time 5 -o /dev/null https://cdn.amazonlinux.com; then break; fi
+  echo "act: waiting for internet access ($attempt)"
+  sleep 5
+done
+
 # --- Docker and the Compose plugin (pinned, checksum-verified) ---------------------------------
 dnf install -y docker git
 systemctl enable --now docker
@@ -45,6 +53,14 @@ $compose pull --quiet
 $compose up -d --no-build --remove-orphans
 SCRIPT
 chmod 0700 /usr/local/bin/act-start
+
+# Operator helper, for example: sudo act-compose exec control-tower python -m act_control_tower seed-demo
+cat > /usr/local/bin/act-compose <<'SCRIPT'
+#!/bin/bash
+cd /opt/act/deploy/compose
+exec docker compose --env-file /run/act/env -f docker-compose.yml -f docker-compose.cloud.yml "$@"
+SCRIPT
+chmod 0700 /usr/local/bin/act-compose
 
 cat > /etc/act.conf <<CONF
 ACT_REGION=${region}

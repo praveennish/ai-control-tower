@@ -86,6 +86,6 @@ Any change after a freeze goes through a **change note** (for example CN-001), n
 | 6b | Control Tower UI shell: login, overview, catalog, onboarding, kill switch (requirement M1, 012 S1–S2) | **Done** (2026-12-19) |
 | 6d | k6 performance suite: N1 and N3 gates, separate workflow (012 S5) | **Done** (2026-12-19) |
 | 7a | Terraform (bootstrap and environment), cloud Compose overlay with Caddy, secrets script, CI Terraform checks (013) | **Done** (2026-12-19); nothing applied |
-| 7b | First `terraform apply` in me-central-1, first cloud run, then Milestone 1 sign-off (only after cost approval) | Planned |
+| 7b | First `terraform apply` in me-central-1, first cloud run, then Milestone 1 sign-off | Cost approved 2026-12-19; waiting for the owner's run (runbook) |
 
 When Milestone 1 is complete, a beginner-friendly guide goes into `docs/milestone1/` (see the working agreement).
