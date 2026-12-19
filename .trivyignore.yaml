@@ -1,0 +1,14 @@
+# Accepted Trivy findings (requirement I3, discussion 012 S3).
+#
+# Every entry needs an `id`, a `statement` saying why it is accepted (for example: not reachable in
+# our code, or no fix released and the risk is recorded), and an `expired_at` date no more than
+# 90 days ahead, so each exception is reviewed again. Example:
+#
+# vulnerabilities:
+#   - id: CVE-2026-00000
+#     paths: ["gateway/go.mod"]
+#     statement: "Only affects the HTTP/3 client, which the gateway does not use."
+#     expired_at: 2027-03-01
+vulnerabilities: []
+misconfigurations: []
+secrets: []

@@ -1,6 +1,6 @@
 # Developer entry points. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down seed dev-secrets coverage fuzz integration
+.PHONY: help setup test lint fmt test-go test-py lint-go lint-py api-lint diagrams up down seed dev-secrets coverage fuzz integration scan trivy
 
 REDOCLY := REDOCLY_TELEMETRY=off npx --yes @redocly/cli@2.84.0
 
@@ -26,13 +26,20 @@ fuzz: ## Longer fuzz runs before a milestone gate (2 minutes per target)
 	cd gateway && go test -run='^$$' -fuzz=FuzzDecodeChatRequest -fuzztime=2m ./internal/openai
 	cd gateway && go test -run='^$$' -fuzz=FuzzOpenBundle -fuzztime=2m ./internal/bundle
 
+scan: ## Supply-chain checks: dependency CVEs, secrets, Dockerfile config (needs trivy; see make trivy)
+	tools/ci/scan.sh deps
+	tools/ci/scan.sh config
+
+trivy: ## Install the pinned, checksum-verified Trivy into ~/.local/bin
+	tools/ci/install-trivy.sh "$$HOME/.local/bin"
+
 lint: lint-go lint-py api-lint ## Run all linters and type checks
 
 lint-go: ## gofmt + go vet
 	cd gateway && test -z "$$(gofmt -l .)" && go vet ./...
 
 lint-py: ## ruff + mypy strict
-	uv run ruff check . && uv run ruff format --check . && uv run mypy services/*/src services/*/tests && uv run mypy tests/integration
+	uv run ruff check . && uv run ruff format --check . && uv run mypy services/*/src services/*/tests && uv run mypy tests/integration tests/policy
 
 api-lint: ## Lint the public OpenAPI contract (Redocly, examples validated against schemas)
 	$(REDOCLY) lint --config redocly.yaml api/openapi/consumer-v1.yaml
