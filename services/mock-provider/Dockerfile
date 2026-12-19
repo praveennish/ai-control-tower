@@ -8,6 +8,9 @@ COPY services/ services/
 RUN uv sync --frozen --no-dev --package mock-provider --no-editable
 
 FROM python:3.12-slim
+# Apply the Debian security fixes released since the base image was built: the image scan fails on
+# fixable HIGH or CRITICAL findings (I3). The SBOM records exactly which package versions went in.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 10001 --no-create-home app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1

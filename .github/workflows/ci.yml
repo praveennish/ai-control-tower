@@ -144,6 +144,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [gateway, python]
     strategy:
+      fail-fast: false  # report every image's findings, not just the first failure
       matrix:
         include:
           - name: gateway
