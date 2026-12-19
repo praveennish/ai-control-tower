@@ -392,8 +392,12 @@ without its audit event, and every change produces a new bundle version:
 ```python
 def record(session, actor, action, kind, asset_id, **detail):
     """Write an audit event and raise the catalog version, in the caller's transaction."""
-    session.add(AuditEvent(actor=actor, action=action, asset_kind=kind, asset_id=asset_id, detail=detail))
-    session.execute(update(CatalogState).where(CatalogState.id == 1).values(version=CatalogState.version + 1))
+    session.add(
+        AuditEvent(actor=actor, action=action, asset_kind=kind, asset_id=asset_id, detail=detail)
+    )
+    session.execute(
+        update(CatalogState).where(CatalogState.id == 1).values(version=CatalogState.version + 1)
+    )
 ```
 
 `asset_routes(...)` registers create, list, get, approve and retire for each typed asset kind
@@ -406,7 +410,7 @@ def _approve_model(session, model):
         raise unprocessable(f"provider '{model.provider_id}' must be approved first")
     priced = model.price_in_per_mtok_usd > 0 or model.price_out_per_mtok_usd > 0
     if priced and model.provider.daily_cap_usd is None:
-        raise unprocessable(...)   # no cap, no paid traffic (L4)
+        raise unprocessable(...)  # no cap, no paid traffic (L4)
 ```
 
 `approve_route` requires every target model to be approved; route updates create a new route version.
