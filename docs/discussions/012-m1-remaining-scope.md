@@ -50,3 +50,30 @@ match the SDK's schema), client_golang v1.23.2 → v1.25.0. ADR-0024 amended.
 - Results: 308 Go cases pass with the race detector (305 before), coverage 91.3%, both fuzz targets
   clean, lint clean. The Dockerfile now copies `go.sum` before downloading modules, so the module
   download is verified against it.
+
+**6c — image scan, SBOM and policy tests (2026-12-19).** Trivy 0.77.0, installed by
+`tools/ci/install-trivy.sh` and verified against a checksum pinned in the script (not read from the
+same release). `tools/ci/scan.sh` runs three checks; CI runs them in a `supply-chain` job and in each
+image job, and `make scan` runs them locally. Exceptions only in `.trivyignore.yaml`, each with a
+reason and an expiry date (none today). Compose rules Trivy can't read are held by 9 policy tests
+(`tests/policy/`).
+
+What the gate found on its first runs, all fixed:
+
+- `golang.org/x/net` v0.63.0 had two HIGH CVEs → v0.64.0. That release was 11 days old, under the
+  usual two-week margin; it is the minimum fixed version and comes from the Go project, so it was
+  accepted.
+- The Python images had 11 HIGH CVEs in Debian base packages (glibc, OpenSSL, zstd, shadow), all with
+  fixes released → the runtime stage now applies Debian security updates at build time.
+- A policy test found the gateway's runtime image `distroless/static-debian12:nonroot` had no version.
+  Pinning it showed that line stopped receiving updates in August 2026 → moved to the maintained
+  `static-debian13:nonroot`, pinned by digest.
+- A planted fake secret and the old vulnerable module both made the scan exit with 1 (negative test).
+
+Results: CI 9/9 green; all four images clean at the gate; SBOMs of about 40 (gateway), 143 (Control
+Tower) and 111 (UI, mock provider) entries kept for 90 days; Python 249 tests (98.8%); integration
+33/33.
+
+**Open point for the owner:** the third-party images in Compose (PostgreSQL, the OTel Collector,
+Tempo, Loki, Prometheus, Grafana) are pinned but not scanned. Recommendation: report them without
+failing now, and gate them in step 7 before anything runs in the cloud.

@@ -237,7 +237,7 @@ Status legend: **Built** = in the repository and passing CI. **In progress** = M
 | — | 26 Architecture Decision Records, all accepted | — | **Built** |
 | — | Diagrams as code: Mermaid sources rendered to SVG and PNG | — | **Built** |
 | — | **Consumer API contract** (OpenAPI 3.1, OpenAI-compatible, tool calling included), linted in CI with schema-checked examples | M1 | **Built** |
-| I3 | Full CI gates: adds policy tests, image scanning and SBOM | M1 | In progress |
+| I3 | Full CI gates: adds policy tests, image scanning and SBOM | M1 | Done (Trivy, CycloneDX SBOM per image) |
 | I1 | Python SDK and sample agent with trace propagation | — | Backlog |
 | I2 | Golden-path template for new AI services | — | Backlog |
 | I4 | Service maturity scorecards | — | Backlog |

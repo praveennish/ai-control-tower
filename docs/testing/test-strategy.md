@@ -15,11 +15,13 @@
 | **Contract** | Two sides agree on a format | OpenAPI lint; Python-signed bundle verified in Go (`testdata/contract.json`); Anthropic and OpenAI SDK fidelity tests | Every push (CI) | Built |
 | **Fuzz** | Random input never crashes the parsers | `FuzzDecodeChatRequest`, `FuzzOpenBundle` | Short run on every push; long runs before a milestone | Built |
 | **Concurrency** | No data races; no double-processing under parallel requests | `go test -race`; concurrent bundle swaps; concurrent Control Tower changes | Every push (CI) | Built |
-| **Integration (end-to-end)** | The real services work together: Control Tower + PostgreSQL + gateway + mock, driven by an OpenAI SDK | `tests/integration/` on the Docker Compose stack (ADR-0028); `make integration` | Every push (CI job `integration`) | Built (25 tests) |
+| **Integration (end-to-end)** | The real services work together: Control Tower + PostgreSQL + gateway + mock, driven by an OpenAI SDK | `tests/integration/` on the Docker Compose stack (ADR-0028); `make integration` | Every push (CI job `integration`) | Built (33 tests) |
 | **Performance and stress** | NFR targets: N1 gateway overhead p95 < 10 ms; N3 Control Tower API p95 < 300 ms; N2 200 RPS (M3) | `tests/perf/`, k6 (ADR-0028) | Short smoke on push; full run at the milestone gate | **Planned**: end of Milestone 1, after telemetry |
 | **Resilience** | Fail-closed behaviour under outages (N5, P1 for every control, N6) | `tests/integration/test_3_resilience.py`: stops the Control Tower, the database and the provider | Every push (CI) | Built |
+| **Supply chain** (I3) | No fixable HIGH or CRITICAL vulnerability in dependencies or images; no committed secret; no HIGH Dockerfile misconfiguration; an SBOM per image | Trivy via `tools/ci/scan.sh` (CI jobs `supply-chain` and `images`); `make scan` | Every push (CI) | Built (step 6c) |
+| **Deployment policy** (I3) | The rules Trivy can't read in Compose: explicit image versions, non-root containers, secrets from variables, metrics port never published | `tests/policy/` | Every push (CI) | Built (step 6c, 9 tests) |
 
-**Coverage gate (N15):** at least 80% of statements, enforced in CI. Today: Python **99%**, Go **93%**.
+**Coverage gate (N15):** at least 80% of statements, enforced in CI. Today: Python **98.8%**, Go **91.3%**.
 
 ## 2. What "edge and negative cases" means here
 

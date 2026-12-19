@@ -30,8 +30,9 @@ milestone done.
 
 ### Unit and component tests
 
-These test one package or one service at a time, in memory, in milliseconds: 305 Go test cases and
-240 Python tests today. Most of them are not happy-path tests. They test the **boundaries**
+These test one package or one service at a time, in memory, in milliseconds: 308 Go test cases and
+249 Python tests today (9 of them deployment policy tests). Most of them are not happy-path tests.
+They test the **boundaries**
 (`max_tokens` at the limit and one over it; a bundle exactly five minutes old and one second older;
 a spend reservation that exactly fills the cap and one nano-dollar more), **bad input** (unknown
 fields, wrong types, `null` where an object should be, an empty body), and **failure inside a
@@ -93,9 +94,30 @@ p95 (measured by `act_gateway_overhead_seconds`, which excludes the provider's t
 Tower API answers in less than 300 ms at p95. This is proposed as build step 6d, and Milestone 1
 cannot close without it.
 
+### Supply chain and deployment policy
+
+Tests prove the code is right; these checks prove that what we ship around it is safe. Trivy, pinned
+to one version and verified against a checksum recorded in the repository, runs three checks on every
+push:
+
+- **dependencies and secrets**: every Go and Python dependency against the vulnerability database,
+  and every committed file for credentials;
+- **configuration**: the Dockerfiles (and the Terraform, when step 7 adds it) for risky settings;
+- **images**: each built image, operating-system packages included, and a **CycloneDX SBOM** (the
+  list of every component inside the image), kept with the CI run for 90 days.
+
+The rule is to fail on any HIGH or CRITICAL vulnerability **that has a fix available**, and on any
+secret. A finding with no fix yet can't be acted on, so it doesn't block. An accepted exception goes
+in `.trivyignore.yaml` with a reason and an expiry date, so every exception is reviewed again.
+
+Trivy can't read Docker Compose files, so a few **policy tests** hold the deployment rules instead:
+every image names an explicit version (or a digest), our containers run as non-root users (with one
+documented exception), credentials come from variables and never appear as literals, and the
+gateway's metrics port is never published.
+
 ### Gates
 
-Coverage must be at least 80% for Go and for Python (today 91.2% and 98.8%). Go code must pass
+Coverage must be at least 80% for Go and for Python (today 91.3% and 98.8%). Go code must pass
 `gofmt` and `go vet`; Python must pass Ruff and `mypy --strict`; Python tests run with warnings
 treated as errors, so a deprecation can't quietly turn into a failure later.
 
@@ -114,6 +136,11 @@ The value of the levels shows in what each one found during Milestone 1:
   declared different schema versions — found by a test that runs the real tracing set-up.
 - **A Grafana health check that doesn't exist for Tempo** — found by the integration suite in CI;
   the test now checks Tempo through Grafana's data-source proxy.
+- **Vulnerable and stale dependencies** — the first supply-chain run failed on two HIGH CVEs in
+  `golang.org/x/net` (fixed by moving to v0.64.0) and on 11 HIGH CVEs in the Python base image's
+  Debian packages (fixed by applying Debian security updates when the image is built). A policy test
+  found the gateway's runtime image had no version at all; pinning it showed that line was no longer
+  updated, so it moved to the maintained `distroless/static-debian13`, pinned by digest.
 - **The integration suite itself leaked connections** — OpenAI SDK clients were never closed. Because
   warnings are errors, one CI run failed *after* all 33 tests had passed, when Python found the open
   socket. The suite now closes every client it creates.
@@ -139,12 +166,17 @@ make fuzz
 ```
 
 ```bash
+make scan
+```
+
+```bash
 make integration
 ```
 
 `make test` runs the Go tests (with the race detector) and the Python tests; `make coverage` enforces
 the 80% gate; `make integration` starts the stack with test settings and runs the integration suite,
-including the observability checks. All of them run in CI on every push.
+including the observability checks; `make scan` runs the supply-chain checks (install Trivy once with
+`make trivy`). All of them run in CI on every push.
 
 ## Reading the code
 
