@@ -177,8 +177,9 @@ func run(logger *slog.Logger) error {
 	return nil
 }
 
-// newProviderFactory returns the function that builds provider clients. In Milestone 1 a provider's
-// secret_ref names an environment variable that holds its API key; step 7 reads SSM instead.
+// newProviderFactory returns the function that builds provider clients. A provider's secret_ref
+// names an environment variable that holds its API key; in the cloud the instance fills these
+// variables from SSM at boot (discussion 013, D4), so the key is never in the bundle.
 // One HTTP client (with its connection pool) is shared by every provider call.
 func newProviderFactory(getenv func(string) string) httpapi.ProviderFactory {
 	httpClient := &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone()}

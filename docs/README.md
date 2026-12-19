@@ -8,6 +8,8 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | Step | Read | What you learn |
 |---|---|---|
 | 0 | [**The explained guide**](guide/README.md) | **Start here.** How the system works, in prose, one diagram at a time, before any code |
+| 0b | [**Milestone 1 code walkthrough**](milestone1/code-walkthrough.md) | Then the code: edge, control plane, Control Tower and observability, layer by layer |
+| 0c | [Security baseline](security/security-baseline.md) and [availability and scale-out](architecture/availability-and-scale.md) | OWASP LLM Top 10 and ASVS coverage with gaps (N7); the 99.9% design and the path to it (N4) |
 | 1 | [Development log](development-log.md) | The whole journey on one page: what was decided, when, and why |
 | 1b | [Decision log](decision-log.md) | Every decision in one index, and where its options and trade-offs are recorded |
 | 1c | [Test strategy](testing/test-strategy.md) | Test levels, the definition of done, and every scenario with the test that covers it |
@@ -32,6 +34,9 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 | Folder | Contents |
 |---|---|
 | `guide/` | The explained guide: narrative chapters that walk through each diagram |
+| `milestone1/` | Milestone 1 code walkthrough (test report after the cloud run) |
+| `security/` | Security baseline: OWASP coverage and known gaps |
+| `architecture/` | Availability, failure modes and the scale-out path |
 | `discussions/` | One file per discussion or build step (`NNN-topic.md`): proposals, questions, decisions, learnings |
 | `requirements/` | The frozen requirements baseline and change history |
 | `hld/` | High-level design: container view, deployment view, one file per use case |
