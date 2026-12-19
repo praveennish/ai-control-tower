@@ -97,7 +97,8 @@ jobs:
         run: uv run ruff format --check .
       - name: mypy (strict)
         run: |
-          uv run mypy services/*/src services/*/tests
+          # One run per service: each service's tests have their own conftest.py.
+          for s in services/*; do uv run mypy "$s/src" "$s/tests"; done
           uv run mypy tests/integration tests/policy
       - name: pytest with coverage gate (N15, at least 80%)
         run: >-
@@ -119,11 +120,14 @@ jobs:
         run: uv sync --all-packages --frozen
       - name: dev secrets (generated per run, never stored)
         run: make dev-secrets
+      - name: browser for the UI test (Playwright Chromium)
+        run: uv run playwright install --with-deps chromium
       - name: start the stack
         run: $COMPOSE up --build -d
       - name: integration tests (ADR-0028), including the observability stack (UC-5)
         env:
           ACT_IT_TELEMETRY: "1"
+          ACT_IT_BROWSER: "1"
         run: |
           set -a; . deploy/compose/.env; set +a
           uv run pytest tests/integration -v -W error -s

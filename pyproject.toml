@@ -23,6 +23,7 @@ dev = [
     "httpx2>=0.1",
     "mypy>=1.13",
     "pytest>=8.3",
+    "playwright>=1.65,<1.66",  # browser tests of the UI (012 S2); a release at least two weeks old
     "pyyaml>=6.0",
     "types-pyyaml>=6.0,<6.0.12.20261201",  # a release at least two weeks old
     "ruff>=0.8",
@@ -49,5 +50,5 @@ python_version = "3.12"
 testpaths = ["services", "tests/policy"]
 # tests/policy checks the deployment files. The integration suite (tests/integration) needs a running stack, so it is run on its own:
 # make integration. Its helper module lives there.
-pythonpath = ["tests/integration"]
+pythonpath = ["tests/integration", "services/ui/tests"]
 addopts = "--import-mode=importlib"

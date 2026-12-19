@@ -16,4 +16,5 @@ COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8001
-CMD ["uvicorn", "act_ui.app:app", "--host", "0.0.0.0", "--port", "8001"]
+# Settings and secrets (password hashes only) come from the environment (ADR-0022).
+CMD ["uvicorn", "act_ui.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]

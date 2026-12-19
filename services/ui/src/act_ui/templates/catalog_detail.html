@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.id }}{% endblock %}
+{% block main %}
+<p><a href="/catalog/{{ kind }}">← {{ title }}</a></p>
+<h1>{{ asset.id }}</h1>
+<section class="card">
+  <dl>
+  {% for key, value in asset.items() %}
+    <dt>{{ key | replace("_", " ") }}</dt>
+    <dd>{% if value is sameas true %}yes{% elif value is sameas false %}no{% elif value is none %}–{% elif value is iterable and value is not string %}{{ value | join(", ") or "–" }}{% else %}{{ value }}{% endif %}</dd>
+  {% endfor %}
+  </dl>
+</section>
+{% if keys is not none %}
+<section class="card">
+  <h2>API keys</h2>
+  <p class="muted">Only a prefix is shown. The Control Tower stores a SHA-256 hash; a key is shown once, when it is issued.</p>
+  <table>
+    <thead><tr><th>Key</th><th>Prefix</th><th>Issued</th><th>By</th><th>Revoked</th></tr></thead>
+    <tbody>
+    {% for k in keys %}
+      <tr><td>{{ k.id }}</td><td><code>{{ k.prefix }}…</code></td><td>{{ k.created_at[:19] | replace("T", " ") }}</td><td>{{ k.created_by }}</td><td>{{ (k.revoked_at or "")[:19] | replace("T", " ") or "–" }}</td></tr>
+    {% else %}
+      <tr><td colspan="5">No keys.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

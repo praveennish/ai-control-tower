@@ -1,0 +1,45 @@
+<div class="grid">
+  <section class="card">
+    <h2>Policy</h2>
+    <p class="big">v{{ system.catalog_version }}</p>
+    <p class="muted">Signed with key {{ system.signing_key_id }}</p>
+  </section>
+  <section class="card">
+    <h2>Gateways</h2>
+    {% if system.gateways %}
+    <table>
+      <thead><tr><th>Gateway</th><th class="nowrap">Last poll</th><th>Has</th><th>State</th></tr></thead>
+      <tbody>
+      {% for g in system.gateways %}
+        <tr><td>{{ g.gateway_id }}</td><td class="nowrap">{{ g.seconds_since_poll | ago }} ago</td><td>v{{ g.last_version }}</td>
+            <td><span class="badge badge-{{ g.state }}">{{ g.state }}</span></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No gateway has polled yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Kill switch</h2>
+    {% if suspensions %}
+      <p class="big alert">{{ suspensions | length }} active</p>
+      <ul>{% for s in suspensions %}<li>{{ s.asset_kind }} {{ s.asset_id }}</li>{% endfor %}</ul>
+    {% else %}<p class="big ok">Nothing suspended</p>{% endif %}
+    <p><a href="/kill-switch">Manage</a></p>
+  </section>
+</div>
+<section class="card">
+  <h2>Spend today ({{ spend.day }}, Asia/Dubai)</h2>
+  <table>
+    <thead><tr><th>Provider</th><th>Spent</th><th>Daily cap</th><th>Requests</th><th>Used</th></tr></thead>
+    <tbody>
+    {% for p in spend.providers %}
+      <tr><td>{{ p.provider_id }}</td><td>{{ p.spent_usd | usd }}</td>
+          <td>{% if p.daily_cap_usd is not none %}{{ p.daily_cap_usd | usd }}{% else %}none (free models only){% endif %}</td>
+          <td>{{ p.requests }}</td>
+          <td>{% if p.daily_cap_usd %}<meter min="0" max="100" low="70" high="90" optimum="0" value="{{ p.percent }}">{{ p.percent }}%</meter> {{ p.percent }}%{% else %}–{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="5">No providers.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>

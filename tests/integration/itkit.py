@@ -30,6 +30,7 @@ class Stack:
     gateway: str = os.environ.get("ACT_IT_GATEWAY_URL", "http://localhost:8080")
     wrong_key_gateway: str = os.environ.get("ACT_IT_WRONG_KEY_GATEWAY_URL", "http://localhost:8081")
     control_tower: str = os.environ.get("ACT_IT_CT_URL", "http://localhost:8000")
+    ui: str = os.environ.get("ACT_IT_UI_URL", "http://localhost:8001")
     mock_url_for_gateway: str = os.environ.get("ACT_IT_MOCK_URL", "http://mock-provider:8002")
     admin_token: str = field(default_factory=lambda: os.environ["CT_ADMIN_TOKEN"], repr=False)
     refresh: float = float(os.environ.get("ACT_IT_REFRESH_SECONDS", "2"))

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Onboard a consumer{% endblock %}
+{% block main %}
+<h1>Onboard a consumer</h1>
+<section class="card narrow">
+  <p class="muted">Creates the consumer, approves it and issues its first API key (UC-2). The gateways learn about it at their next poll.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/onboard">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label for="consumer_id">Consumer ID</label>
+    <input id="consumer_id" name="consumer_id" required pattern="[a-z0-9][a-z0-9-]{1,63}" value="{{ form.consumer_id or '' }}" aria-describedby="id-help">
+    <small id="id-help">Lower-case letters, digits and hyphens, for example <code>card-dispute-bot</code>.</small>
+    <label for="name">Name</label>
+    <input id="name" name="name" required maxlength="128" value="{{ form.name or '' }}">
+    <label for="owner">Owner (accountable person)</label>
+    <input id="owner" name="owner" required maxlength="128" value="{{ form.owner or '' }}">
+    <label for="team_id">Team</label>
+    <select id="team_id" name="team_id" required>
+      {% for t in teams %}<option value="{{ t.id }}"{% if form.team_id == t.id %} selected{% endif %}>{{ t.name }} ({{ t.cost_centre }})</option>{% endfor %}
+    </select>
+    <label for="risk_tier">Risk tier</label>
+    <select id="risk_tier" name="risk_tier" required>
+      {% for tier in ("low", "medium", "high") %}<option value="{{ tier }}"{% if form.risk_tier == tier %} selected{% endif %}>{{ tier }}</option>{% endfor %}
+    </select>
+    <fieldset>
+      <legend>Entitled models (approved aliases)</legend>
+      {% for a in aliases %}
+        <label class="check"><input type="checkbox" name="aliases" value="{{ a }}"{% if a in (form.aliases or []) %} checked{% endif %}> {{ a }}</label>
+      {% else %}<p class="muted">No approved routes yet.</p>{% endfor %}
+    </fieldset>
+    <button type="submit">Create, approve and issue key</button>
+  </form>
+</section>
+{% endblock %}

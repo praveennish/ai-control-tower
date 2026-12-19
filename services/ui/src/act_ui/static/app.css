@@ -1,0 +1,64 @@
+/* AI Control Tower UI. No inline styles anywhere: the Content-Security-Policy forbids them. */
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --text: #1f2933; --muted: #616e7c; --line: #e4e7eb;
+  --accent: #2563eb; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+  --radius: 8px; color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111418; --card: #1a1f25; --text: #e6e9ed; --muted: #9aa5b1; --line: #2a313a;
+          --accent: #60a5fa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+       background: var(--bg); color: var(--text); }
+a { color: var(--accent); }
+code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 24px;
+             background: var(--card); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; text-decoration: none; color: var(--text); }
+header nav { display: flex; gap: 16px; flex: 1; }
+header nav a { text-decoration: none; }
+.logout { display: flex; align-items: center; gap: 8px; margin: 0; }
+.who { color: var(--muted); }
+.profile { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.profile-demo, .profile-test { border-color: var(--warn); color: var(--warn); }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px; }
+h1 { margin: 0 0 16px; font-size: 24px; }
+h2 { margin: 0 0 12px; font-size: 17px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 16px 20px; margin-bottom: 16px; overflow-x: auto; }
+.narrow { max-width: 560px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.big { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+.muted, small, .hint { color: var(--muted); }
+.ok { color: var(--ok); } .alert { color: var(--warn); }
+.error { color: var(--bad); font-weight: 600; }
+.note { color: var(--muted); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 600; }
+dl { display: grid; grid-template-columns: minmax(140px, max-content) 1fr; gap: 6px 16px; margin: 0; }
+dt { color: var(--muted); } dd { margin: 0; word-break: break-word; }
+.badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.badge-fresh, .badge-approved { color: var(--ok); }
+.badge-late, .badge-draft { color: var(--warn); }
+.badge-silent, .badge-retired { color: var(--bad); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
+.tabs a[aria-current="page"] { font-weight: 700; text-decoration: none; color: var(--text); }
+form label { display: block; margin: 12px 0 4px; font-weight: 600; }
+form label.check { font-weight: 400; display: flex; gap: 8px; align-items: center; }
+input, select, textarea { width: 100%; padding: 8px 10px; font: inherit; color: var(--text);
+                          background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+input[type="checkbox"] { width: auto; }
+textarea { min-height: 80px; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 12px 0; }
+button { margin-top: 16px; padding: 8px 16px; font: inherit; font-weight: 600; color: #fff;
+         background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+button.secondary { margin: 0; background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+button.danger { background: var(--bad); }
+button.link { margin: 0; padding: 0; background: none; color: var(--accent); font-weight: 400; }
+.secret { font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; }
+meter { width: 120px; vertical-align: middle; }
+.nowrap { white-space: nowrap; }
+@media (max-width: 640px) { header nav { flex-basis: 100%; order: 3; } }

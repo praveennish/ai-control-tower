@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Key issued{% endblock %}
+{% block main %}
+<h1>{{ consumer_id }} is onboarded</h1>
+<section class="card narrow">
+  <p class="alert"><strong>Copy this key now. It will not be shown again.</strong> Only its SHA-256 hash is stored.</p>
+  <p><label for="secret">API key</label>
+  <input id="secret" class="secret" readonly value="{{ key.secret }}"></p>
+  <p class="muted">Key {{ key.id }} · prefix <code>{{ key.prefix }}…</code>. Hand it to the application team through an approved channel. It works at every gateway after their next poll (within 15 seconds).</p>
+  <p><a href="/catalog/consumers/{{ consumer_id }}">View the consumer</a></p>
+</section>
+{% endblock %}

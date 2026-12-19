@@ -6,6 +6,10 @@ requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
+    "httpx2>=2.18",
+    "jinja2>=3.1.6",
+    "itsdangerous>=2.2",                       # signed session cookie (Starlette SessionMiddleware)
+    "python-multipart>=0.0.34,<0.0.35",        # form parsing; a release at least two weeks old
 ]
 
 [build-system]

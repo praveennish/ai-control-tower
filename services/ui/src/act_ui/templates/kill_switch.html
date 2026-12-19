@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Kill switch{% endblock %}
+{% block main %}
+<h1>Kill switch</h1>
+<p class="muted">A suspension reaches every gateway at its next poll (within 15 seconds); matching requests get <code>403 asset_suspended</code> (UC-6). Suspending and resuming are audited with your name and the reason.</p>
+<section class="card">
+  <h2>Active suspensions</h2>
+  <table>
+    <thead><tr><th>What</th><th>Reason</th><th>By</th><th>Since (UTC)</th><th></th></tr></thead>
+    <tbody>
+    {% for s in suspensions %}
+      <tr><td><strong>{{ s.asset_kind }}</strong> {{ s.asset_id }}</td><td>{{ s.reason }}</td><td>{{ s.created_by }}</td><td>{{ s.created_at[:19] | replace("T", " ") }}</td>
+        <td>{% if user.can("suspend") %}
+          <form method="post" action="/kill-switch/{{ s.id }}/resume">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <button type="submit" class="secondary">Resume</button>
+          </form>{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="5">Nothing is suspended.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% if user.can("suspend") %}
+<section class="card narrow">
+  <h2>Suspend</h2>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/kill-switch">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label for="asset_kind">What to suspend</label>
+    <select id="asset_kind" name="asset_kind" required>
+      {% for k in kinds %}<option value="{{ k }}"{% if form.asset_kind == k %} selected{% endif %}>{{ "all AI traffic (global)" if k == "global" else k }}</option>{% endfor %}
+    </select>
+    <label for="asset_id">ID or alias (leave empty for global)</label>
+    <input id="asset_id" name="asset_id" maxlength="128" value="{{ form.asset_id or '' }}">
+    <label for="reason">Reason (recorded in the audit log, never shown to callers)</label>
+    <textarea id="reason" name="reason" required minlength="3" maxlength="1024">{{ form.reason or '' }}</textarea>
+    <label class="check"><input type="checkbox" name="confirm_global" value="yes"> I understand a global suspension stops all AI traffic.</label>
+    <button type="submit" class="danger">Suspend</button>
+  </form>
+</section>
+{% else %}
+<p class="muted">Your role can view suspensions. An operator or admin can suspend and resume.</p>
+{% endif %}
+{% endblock %}

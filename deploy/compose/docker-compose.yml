@@ -60,6 +60,18 @@ services:
     build:
       context: ../..
       dockerfile: services/ui/Dockerfile
+    environment:
+      UI_CT_URL: http://control-tower:8000
+      CT_ADMIN_TOKEN: ${CT_ADMIN_TOKEN:?run make dev-secrets}
+      UI_SESSION_SECRET: ${UI_SESSION_SECRET:?run make dev-secrets}
+      # Password hashes only; the passwords stay in .env for people (012 S2).
+      UI_USER_VIEWER_HASH: ${UI_USER_VIEWER_HASH:?run make dev-secrets}
+      UI_USER_OPERATOR_HASH: ${UI_USER_OPERATOR_HASH:?run make dev-secrets}
+      UI_USER_ADMIN_HASH: ${UI_USER_ADMIN_HASH:?run make dev-secrets}
+      UI_SECURE_COOKIES: "0"  # local plain http; the cloud deployment serves HTTPS (step 7)
+      UI_GRAFANA_URL: http://localhost:3000
+    depends_on:
+      - control-tower
     ports:
       - "8001:8001"
 

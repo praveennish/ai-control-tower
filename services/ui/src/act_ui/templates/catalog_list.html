@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<h1>Catalog</h1>
+<nav class="tabs" aria-label="Catalog kinds">
+  {% for k, t in catalog.items() %}<a href="/catalog/{{ k }}"{% if k == kind %} aria-current="page"{% endif %}>{{ t }}</a>{% endfor %}
+</nav>
+<section class="card">
+  <h2>{{ title }} <span class="muted">({{ rows | length }})</span></h2>
+  <table>
+    <thead><tr><th>ID</th><th>Name / alias</th><th>Owner</th><th>Team</th><th>Risk</th><th>State</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><a href="/catalog/{{ kind }}/{{ r.id }}">{{ r.id }}</a></td>
+        <td>{{ r.name or r.alias or r.provider_model_id or "" }}{% if r.version %} @v{{ r.version }}{% endif %}</td>
+        <td>{{ r.owner or "" }}</td>
+        <td>{{ r.team_id or "" }}</td>
+        <td>{{ r.risk_tier or "" }}</td>
+        <td>{% if r.lifecycle_state %}<span class="badge badge-{{ r.lifecycle_state }}">{{ r.lifecycle_state }}</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6">None yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -39,7 +39,7 @@ lint-go: ## gofmt + go vet
 	cd gateway && test -z "$$(gofmt -l .)" && go vet ./...
 
 lint-py: ## ruff + mypy strict
-	uv run ruff check . && uv run ruff format --check . && uv run mypy services/*/src services/*/tests && uv run mypy tests/integration tests/policy
+	uv run ruff check . && uv run ruff format --check . && for s in services/*; do uv run mypy $$s/src $$s/tests || exit 1; done && uv run mypy tests/integration tests/policy
 
 api-lint: ## Lint the public OpenAPI contract (Redocly, examples validated against schemas)
 	$(REDOCLY) lint --config redocly.yaml api/openapi/consumer-v1.yaml
@@ -53,10 +53,11 @@ diagrams: ## Render Mermaid diagrams to SVG and PNG
 
 COMPOSE := docker compose -f deploy/compose/docker-compose.yml
 
-dev-secrets: ## Create deploy/compose/.env with a new signing key and tokens (git-ignored)
+dev-secrets: ## Create deploy/compose/.env: signing key, tokens, demo logins (git-ignored)
 	@test ! -f deploy/compose/.env || (echo "deploy/compose/.env exists; delete it first to rotate" && exit 1)
 	uv run python -m act_control_tower dev-secrets > deploy/compose/.env
-	@echo "Wrote deploy/compose/.env"
+	uv run python -m act_ui dev-secrets >> deploy/compose/.env
+	@echo "Wrote deploy/compose/.env (UI demo passwords: UI_DEMO_PASSWORD_*)"
 
 up: ## Start the local stack (dev profile); needs make dev-secrets once
 	$(COMPOSE) up --build -d

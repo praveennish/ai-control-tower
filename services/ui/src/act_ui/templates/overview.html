@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block main %}
+<h1>Overview</h1>
+<div id="status" hx-get="/overview/status" hx-trigger="every 10s" hx-swap="innerHTML">
+  {% include "_status.html" %}
+</div>
+<section class="card">
+  <h2>Recent changes</h2>
+  <table>
+    <thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Asset</th></tr></thead>
+    <tbody>
+    {% for event in audit %}
+      <tr><td>{{ event.at[:19] | replace("T", " ") }}</td><td>{{ event.actor }}</td><td>{{ event.action }}</td><td>{{ event.asset_kind }} {{ event.asset_id }}</td></tr>
+    {% else %}
+      <tr><td colspan="4">No changes yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+<p><a href="{{ grafana_url }}" rel="noopener">Open the Grafana dashboards</a> for traces, metrics and logs.</p>
+{% endblock %}
