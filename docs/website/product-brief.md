@@ -382,6 +382,10 @@ Raw URL pattern: `https://raw.githubusercontent.com/praveennish/ai-control-tower
 | `guide-catalog-lifecycle` | The approval chain from team to signed bundle | Catalog |
 | `guide-test-levels` | The test levels behind the definition of done | Engineering |
 
+**Grafana screenshots** (JPEG, synthetic traffic, real stack): `docs/guide/images/grafana/`, starting
+with `00-how-it-fits-together.jpg` (Prometheus, Tempo and Loki in one drill-down), then the dashboards,
+an exemplar, a trace expanded and collapsed, and a log line linked to its trace.
+
 **UI screenshots** (PNG, synthetic test data): `docs/guide/images/ui-overview.png` (the live overview) and
 `docs/guide/images/ui-kill-switch.png` (the kill switch). Raw URL pattern:
 `https://raw.githubusercontent.com/praveennish/ai-control-tower/claude/tender-turing-1amkjh/docs/guide/images/<name>.png`

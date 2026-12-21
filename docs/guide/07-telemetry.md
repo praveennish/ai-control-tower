@@ -149,6 +149,51 @@ The integration suite runs this path against the real stack in CI: it sends a re
 `traceparent`, then finds the trace in Tempo (about 3 seconds later) and the gateway's log line with
 the same trace ID in Loki (about 2 seconds later).
 
+## What it looks like
+
+These are real screenshots from a local run of the full observability stack (the same pinned images
+as in Compose) with seven minutes of synthetic traffic: normal calls, every kind of refusal, provider
+errors, a kill-switch drill and spend-cap refusals.
+
+![How Prometheus, Loki and Tempo fit into Grafana](images/grafana/00-how-it-fits-together.jpg)
+
+The picture above is the whole idea: **Prometheus** answers "how much and how often" and feeds the
+dashboards; **Tempo** shows one request's timeline; **Loki** holds the exact log lines. Grafana stores
+nothing itself; it links the three by trace ID, so you zoom from all traffic to one request and back.
+
+**The dashboards (Prometheus).** The *Gateway overview* shows request rate, the share refused or failed
+(high here because the synthetic traffic deliberately includes refusals and a kill-switch drill),
+overhead against the 10 ms target, bundle age, outcomes by error code, latency with exemplars, tokens
+and the usage backlog. The overhead panel reads about 0.95 ms because the histogram's smallest bucket is
+1 ms; the k6 gate measured 0.23 ms from `Server-Timing`, and finer buckets are a recorded
+recommendation. *Consumers and spend* shows the paid provider's spend reaching its USD 0.05 cap and the
+refusals by consumer and reason; *Providers* shows provider latency and outcomes.
+
+![Gateway overview](images/grafana/01-dashboard-gateway-overview.jpg)
+
+![Consumers and spend](images/grafana/02-dashboard-consumers-and-spend.jpg)
+
+**From a point on a chart to its trace.** Each diamond on a latency chart is an exemplar: hover it and
+Grafana shows the request's trace ID with a *Query with Tempo* button.
+
+![Exemplar](images/grafana/04-prometheus-p95-with-trace-exemplars.jpg)
+
+**The trace, expanded and collapsed (Tempo).** Three spans: the gateway's request, `chat <alias>`, and
+the provider call. The gateway's own time is the thin difference between the outer and inner spans
+(528.79 ms against 528.71 ms here). Clicking a span expands its attributes: provider, model, tokens,
+cost. *Collapse all* folds the tree to one line.
+
+![Trace expanded](images/grafana/06-tempo-span-details-expanded.jpg)
+
+![Trace collapsed](images/grafana/07-tempo-trace-collapsed.jpg)
+
+**The log line, expanded (Loki).** Every field of the gateway's decision, with a *Tempo* link on
+`trace_id` that goes back to the trace; and the trace with its logs side by side.
+
+![Log line expanded](images/grafana/09-loki-log-line-expanded-with-trace-link.jpg)
+
+![Trace and logs](images/grafana/10-trace-and-its-logs-side-by-side.jpg)
+
 ## Reading the code
 
 1. [`gateway/internal/telemetry/telemetry.go`](../../gateway/internal/telemetry/telemetry.go) —
