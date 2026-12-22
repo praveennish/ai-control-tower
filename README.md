@@ -51,6 +51,9 @@ Sign in to the UI at <http://localhost:8001> as `viewer`, `operator` or `admin`;
 
 ## Documents
 
+New here? Start with the [study guide](docs/study-guide.md): seven guided sessions from the problem to the code.
+
+
 - [Working agreement](docs/discussions/000-working-agreement.md)
 - [Requirements](docs/requirements/requirements.md)
 - [Requirements discussion](docs/discussions/001-requirements.md)

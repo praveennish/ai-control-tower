@@ -7,7 +7,8 @@ If you are new, read the sections below in order. Each section takes 10–30 min
 
 | Step | Read | What you learn |
 |---|---|---|
-| 0 | [**The explained guide**](guide/README.md) | **Start here.** How the system works, in prose, one diagram at a time, before any code |
+| 00 | [**Study guide, end to end**](study-guide.md) | **Start here if you want a guided path:** seven sessions from the problem to the code, with self-check questions |
+| 0 | [**The explained guide**](guide/README.md) | How the system works, in prose, one diagram at a time, before any code |
 | 0b | [**Milestone 1 code walkthrough**](milestone1/code-walkthrough.md) | Then the code: edge, control plane, Control Tower and observability, layer by layer |
 | 0c | [Security baseline](security/security-baseline.md) and [availability and scale-out](architecture/availability-and-scale.md) | OWASP LLM Top 10 and ASVS coverage with gaps (N7); the 99.9% design and the path to it (N4) |
 | 1 | [Development log](development-log.md) | The whole journey on one page: what was decided, when, and why |
